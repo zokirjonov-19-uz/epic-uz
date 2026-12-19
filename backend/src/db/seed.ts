@@ -294,6 +294,14 @@ export function seedDatabase(): void {
     insertTask.run('play_5_games', 'Play 5 Hub Games', 'Try Rocket, Mines, Plinko, Dice, Race, or Spins', 'play_games', '', 5, 0.2, 2000);
   }
 
+  // Always keep join_channel task synced with current CHANNEL_USERNAME
+  db.prepare(
+    `UPDATE tasks SET description = ?, target_url = ? WHERE id = 'join_channel'`
+  ).run(
+    `Subscribe to @${config.channelUsername} for giveaways & promo codes`,
+    `https://t.me/${config.channelUsername}`
+  );
+
   // Seed sample promocodes
   const existingPromos = (db.prepare('SELECT COUNT(*) as c FROM promocodes').get() as { c: number }).c;
   if (existingPromos === 0) {

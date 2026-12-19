@@ -11,10 +11,10 @@ export const config = {
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   publicAppUrl: process.env.PUBLIC_APP_URL || 'http://localhost:5173',
   botToken: process.env.BOT_TOKEN || '',
-  botUsername: process.env.BOT_USERNAME || 'epic_gift_bot',
-  channelUsername: process.env.CHANNEL_USERNAME || 'epic_gift_official',
-  supportUsername: process.env.SUPPORT_USERNAME || 'epic_gift_support',
-  giftRelayerUsername: process.env.GIFT_RELAYER_USERNAME || 'giftbackpack',
+  botUsername: process.env.BOT_USERNAME || 'uz_epic_bot',
+  channelUsername: process.env.CHANNEL_USERNAME || 'EpickV2_uz',
+  supportUsername: process.env.SUPPORT_USERNAME || 'zokirjonov19',
+  giftRelayerUsername: process.env.GIFT_RELAYER_USERNAME || 'EpickV2',
   adminTelegramIds: (process.env.ADMIN_TELEGRAM_IDS || '100001')
     .split(',')
     .map((id) => id.trim())
