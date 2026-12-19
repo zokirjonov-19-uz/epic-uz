@@ -6,8 +6,9 @@ import { fileURLToPath } from 'url';
 import cors from 'cors';
 import { Server as SocketIOServer } from 'socket.io';
 import { config } from './config.js';
-import { seedDatabase } from './db/seed.js';
-import { setDropBroadcaster, getRecentLiveDrops, getAllGifts, recordLiveDrop } from './services/giftCatalog.js';
+import { seedDatabase, rebuildPaidCasePools } from './db/seed.js';
+import { setDropBroadcaster, getRecentLiveDrops } from './services/giftCatalog.js';
+import { startLivePriceSync } from './services/priceSyncService.js';
 import { RocketEngine } from './games/rocketEngine.js';
 import { PvpEngine } from './games/pvpEngine.js';
 import { TvtEngine } from './games/tvtEngine.js';
@@ -46,16 +47,10 @@ const pvp = new PvpEngine(io);
 const tvt = new TvtEngine(io);
 const race = new RaceEngine(io);
 
-// Ambient live drop ticker every 14 seconds so header looks alive like @epic_gift_bot
-const ambientGifts = getAllGifts().filter((g) => !g.is_balance_reward && g.price >= 0.45 && g.price <= 600);
-const ambientUsers = ['elasti', 'Raven_VIP', 'kyugsu', 'venobo3', 'Misty', 'Zebrijwon19', 'nolan', 'Chog', 'Tempest'];
-setInterval(() => {
-  if (io.engine.clientsCount > 0 && ambientGifts.length > 0) {
-    const g = ambientGifts[Math.floor(Math.random() * ambientGifts.length)];
-    const u = ambientUsers[Math.floor(Math.random() * ambientUsers.length)];
-    recordLiveDrop(null, u, g, 'winter', 'case');
-  }
-}, 14000);
+// 3b. Sync live Telegram NFT Gift floor prices (MRKT / Portals / Getgems / Fragment) & rebalance paid case tiers
+startLivePriceSync(io, () => {
+  rebuildPaidCasePools();
+});
 
 // 4. Socket.IO initial snapshot on connect
 io.on('connection', (socket) => {

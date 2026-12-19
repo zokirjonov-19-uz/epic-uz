@@ -7,7 +7,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { adminMiddleware, authMiddleware, type AuthedRequest } from '../auth/telegramAuth.js';
 import { config } from '../config.js';
 import { db, adjustUserBalance, getSetting, getUserById, roundTon, setSetting } from '../db/database.js';
+import { rebuildPaidCasePools } from '../db/seed.js';
 import { getAllCases, getAllGifts } from '../services/giftCatalog.js';
+import { getPriceSyncStatus, syncLiveGiftPrices } from '../services/priceSyncService.js';
 import { notifyUserViaBot } from '../bot/telegramBot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -42,7 +44,15 @@ adminRouter.get('/stats', (_req, res) => {
       referralCommissionPct: getSetting('referral_commission_pct', '10'),
       sellBackPct: getSetting('sell_back_pct', '95'),
       maintenanceMode: getSetting('maintenance_mode', 'false'),
+      tvtBotEnabled: getSetting('tvt_bot_enabled', 'true') !== 'false',
+      tvtBotMin: getSetting('tvt_bot_min', '0.5'),
+      tvtBotMax: getSetting('tvt_bot_max', '15'),
+      pvpBotEnabled: getSetting('pvp_bot_enabled', 'true') !== 'false',
+      pvpBotMin: getSetting('pvp_bot_min', '0.5'),
+      pvpBotMax: getSetting('pvp_bot_max', '10'),
+      livePriceSyncEnabled: getSetting('live_price_sync_enabled', 'true') !== 'false',
     },
+    priceSync: getPriceSyncStatus(),
   });
 });
 
@@ -127,6 +137,9 @@ adminRouter.patch('/cases/:id', (req, res) => {
     badge !== undefined ? String(badge) : existing.badge,
     existing.id
   );
+  if (price !== undefined && Number(price) !== Number(existing.price)) {
+    rebuildPaidCasePools();
+  }
   res.json({ caseData: db.prepare('SELECT * FROM cases WHERE id = ?').get(existing.id) });
 });
 
@@ -223,11 +236,54 @@ adminRouter.delete('/promocodes/:code', (req, res) => {
 
 // POST /api/admin/settings
 adminRouter.post('/settings', (req, res) => {
-  const { referralCommissionPct, sellBackPct, maintenanceMode } = req.body || {};
+  const {
+    referralCommissionPct,
+    sellBackPct,
+    maintenanceMode,
+    tvtBotEnabled,
+    tvtBotMin,
+    tvtBotMax,
+    pvpBotEnabled,
+    pvpBotMin,
+    pvpBotMax,
+    livePriceSyncEnabled,
+  } = req.body || {};
+
   if (referralCommissionPct !== undefined) setSetting('referral_commission_pct', String(referralCommissionPct));
   if (sellBackPct !== undefined) setSetting('sell_back_pct', String(sellBackPct));
   if (maintenanceMode !== undefined) setSetting('maintenance_mode', String(Boolean(maintenanceMode)));
+
+  if (tvtBotEnabled !== undefined) setSetting('tvt_bot_enabled', String(Boolean(tvtBotEnabled)));
+  if (tvtBotMin !== undefined || tvtBotMax !== undefined) {
+    const min = Math.max(0.05, Number(tvtBotMin ?? getSetting('tvt_bot_min', '0.5')) || 0.5);
+    const max = Math.max(min, Number(tvtBotMax ?? getSetting('tvt_bot_max', '15')) || min);
+    setSetting('tvt_bot_min', String(roundTon(min)));
+    setSetting('tvt_bot_max', String(roundTon(max)));
+  }
+
+  if (pvpBotEnabled !== undefined) setSetting('pvp_bot_enabled', String(Boolean(pvpBotEnabled)));
+  if (pvpBotMin !== undefined || pvpBotMax !== undefined) {
+    const min = Math.max(0.05, Number(pvpBotMin ?? getSetting('pvp_bot_min', '0.5')) || 0.5);
+    const max = Math.max(min, Number(pvpBotMax ?? getSetting('pvp_bot_max', '10')) || min);
+    setSetting('pvp_bot_min', String(roundTon(min)));
+    setSetting('pvp_bot_max', String(roundTon(max)));
+  }
+
+  if (livePriceSyncEnabled !== undefined) {
+    setSetting('live_price_sync_enabled', String(Boolean(livePriceSyncEnabled)));
+  }
+
   res.json({ ok: true });
+});
+
+// POST /api/admin/prices/sync
+adminRouter.post('/prices/sync', async (_req, res) => {
+  const result = await syncLiveGiftPrices();
+  if (!result.ok) {
+    res.status(502).json({ error: result.error || 'Live price sync failed', ...result });
+    return;
+  }
+  res.json(result);
 });
 
 function resolveUserbotPaths() {

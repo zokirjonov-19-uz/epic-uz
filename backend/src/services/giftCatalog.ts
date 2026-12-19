@@ -83,8 +83,61 @@ export function getCaseWithItems(caseIdOrSlug: string): { caseData: CaseRow; ite
   return { caseData, items };
 }
 
-export function pickWeightedItem(items: CaseItemWithGift[], rtp = 92): CaseItemWithGift {
-  // Adjust high-value weights subtly by RTP ratio relative to baseline 92%
+export const CASE_DROP_TIERS = [
+  { id: 'minus', prob: 40, minRatio: 0, maxRatio: 0.85 },
+  { id: 'even', prob: 20, minRatio: 0.85, maxRatio: 1.25 },
+  { id: 'normal', prob: 30, minRatio: 1.25, maxRatio: 2.5 },
+  { id: 'mid', prob: 4, minRatio: 2.5, maxRatio: 5.0 },
+  { id: 'high', prob: 4, minRatio: 5.0, maxRatio: 10.0 },
+  { id: 'jackpot', prob: 2, minRatio: 10.0, maxRatio: 200.01 },
+] as const;
+
+export function pickWeightedItem(items: CaseItemWithGift[], rtp = 92, casePrice = 0): CaseItemWithGift {
+  // Paid cases use the exact 6-tier probability curve:
+  // 40% minus (<0.85x), 20% own price (0.85-1.25x), 30% normal win (1.25-2.5x),
+  // 4% (2.5-5x), 4% (5-10x), 2% jackpot (10-200x).
+  if (casePrice > 0) {
+    const buckets = CASE_DROP_TIERS.map((tier) => ({
+      ...tier,
+      entries: items.filter((it) => {
+        const ratio = it.gift.price / casePrice;
+        return ratio >= tier.minRatio && ratio < tier.maxRatio;
+      }),
+    })).filter((b) => b.entries.length > 0);
+
+    if (buckets.length > 0) {
+      const totalProb = buckets.reduce((sum, b) => sum + b.prob, 0);
+      let roll = (crypto.randomBytes(4).readUInt32BE(0) / 0xffffffff) * totalProb;
+      let chosenBucket = buckets[buckets.length - 1];
+      for (const b of buckets) {
+        roll -= b.prob;
+        if (roll <= 0) {
+          chosenBucket = b;
+          break;
+        }
+      }
+
+      // Inside jackpot tier (10x-200x), softly favor lower-to-mid jackpots while keeping 200x genuinely reachable
+      if (chosenBucket.id === 'jackpot' && chosenBucket.entries.length > 1) {
+        const subWeights = chosenBucket.entries.map((it) => {
+          const ratio = Math.max(10, it.gift.price / casePrice);
+          return { it, w: 1 / Math.pow(ratio, 0.8) };
+        });
+        const subTotal = subWeights.reduce((s, x) => s + x.w, 0);
+        let subRoll = (crypto.randomBytes(4).readUInt32BE(0) / 0xffffffff) * subTotal;
+        for (const x of subWeights) {
+          subRoll -= x.w;
+          if (subRoll <= 0) return x.it;
+        }
+        return subWeights[subWeights.length - 1].it;
+      }
+
+      const idx = crypto.randomInt(0, chosenBucket.entries.length);
+      return chosenBucket.entries[idx];
+    }
+  }
+
+  // Free cases (Free 24h / Free) use raw configured weights adjusted gently by RTP
   const rtpFactor = Math.max(0.4, Math.min(1.6, rtp / 92));
   const avgPrice = items.reduce((s, i) => s + i.gift.price, 0) / Math.max(1, items.length);
 
@@ -201,7 +254,7 @@ export function openCaseForUser(userId: number, caseIdOrSlug: string) {
     throw new Error('Insufficient balance');
   }
 
-  const picked = pickWeightedItem(items, caseData.rtp);
+  const picked = pickWeightedItem(items, caseData.rtp, caseData.price);
   const wonGift = picked.gift;
   let inventoryId: string | null = null;
 

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { Server } from 'socket.io';
 import { v4 as uuidv4 } from 'uuid';
-import { db, adjustUserBalance, getUserById, roundTon } from '../db/database.js';
+import { db, adjustUserBalance, getSetting, getUserById, roundTon, type GiftRow } from '../db/database.js';
 
 export interface PvpParticipant {
   id: string;
@@ -11,6 +11,7 @@ export interface PvpParticipant {
   amount: number;
   chance: number;
   giftNames: string[];
+  giftIconKey?: string;
   isBot?: boolean;
 }
 
@@ -22,6 +23,7 @@ export interface PvpState {
   participants: PvpParticipant[];
   rouletteTape: Array<{ username: string; avatarColor: string; chance: number }>;
   winIndex: number;
+  winnerParticipantId: string | null;
   winner: {
     username: string;
     avatarColor: string;
@@ -33,8 +35,7 @@ export interface PvpState {
   topOfDay: { username: string; payout: number; chance: number };
 }
 
-const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ef4444', '#06b6d4', '#ec4899'];
-const BOT_PLAYERS = ['vgetov', 'elasti', 'Arctic Viper 484', 'Misty Diamond', 'Quiet Camel', 'Raven_VIP', 'kyugsu', 'venobo3'];
+const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#06b6d4', '#ec4899', '#ef4444'];
 
 export class PvpEngine {
   private io: Server;
@@ -44,14 +45,42 @@ export class PvpEngine {
   private participants: PvpParticipant[] = [];
   private rouletteTape: Array<{ username: string; avatarColor: string; chance: number }> = [];
   private winIndex = 34;
+  private winnerParticipantId: string | null = null;
   private winner: PvpState['winner'] = null;
-  private lastGame = { username: 'Quiet Camel 206', payout: 50.1, chance: 89.7 };
-  private topOfDay = { username: 'Misty Diamond', payout: 233.2, chance: 64.1 };
+  private lastGame = { username: '—', payout: 0, chance: 0 };
+  private topOfDay = { username: '—', payout: 0, chance: 0 };
   private timer: NodeJS.Timeout | null = null;
 
   constructor(io: Server) {
     this.io = io;
     this.startNewRound();
+  }
+
+  private getBotConfig() {
+    const enabled = getSetting('pvp_bot_enabled', 'true') !== 'false';
+    const rawMin = parseFloat(getSetting('pvp_bot_min', '0.5'));
+    const rawMax = parseFloat(getSetting('pvp_bot_max', '10'));
+    const min = Number.isFinite(rawMin) && rawMin >= 0.05 ? rawMin : 0.5;
+    const max = Number.isFinite(rawMax) && rawMax >= min ? rawMax : Math.max(min, 10);
+    return { enabled, min, max };
+  }
+
+  private pickEpicBotStake(min: number, max: number): { amount: number; giftNames: string[]; giftIconKey?: string } {
+    if (Math.random() < 0.5) {
+      const gifts = db
+        .prepare('SELECT * FROM gifts WHERE is_balance_reward = 0 AND price >= ? AND price <= ?')
+        .all(min, max) as GiftRow[];
+      if (gifts.length > 0) {
+        const picked = gifts[Math.floor(Math.random() * gifts.length)];
+        return {
+          amount: roundTon(picked.price),
+          giftNames: [picked.name],
+          giftIconKey: picked.icon_key,
+        };
+      }
+    }
+    const raw = min + Math.random() * Math.max(0.01, max - min);
+    return { amount: Math.max(0.05, Math.round(raw * 100) / 100), giftNames: [] };
   }
 
   private recomputeChances(): number {
@@ -72,6 +101,7 @@ export class PvpEngine {
       participants: this.participants,
       rouletteTape: this.rouletteTape,
       winIndex: this.winIndex,
+      winnerParticipantId: this.winnerParticipantId,
       winner: this.winner,
       lastGame: this.lastGame,
       topOfDay: this.topOfDay,
@@ -88,42 +118,44 @@ export class PvpEngine {
     this.countdown = 15;
     this.participants = [];
     this.rouletteTape = [];
+    this.winnerParticipantId = null;
     this.winner = null;
 
-    // Seed 2 initial bot entries so the wheel is alive
-    const shuffled = [...BOT_PLAYERS].sort(() => Math.random() - 0.5);
-    this.addBotEntry(shuffled[0], [0.5, 1.0, 1.5, 2.2][Math.floor(Math.random() * 4)]);
-    this.addBotEntry(shuffled[1], [0.8, 1.2, 2.5, 3.8][Math.floor(Math.random() * 4)]);
+    // Only Epic Bot enters automatically (configurable via Admin Panel)
+    const botCfg = this.getBotConfig();
+    if (botCfg.enabled) {
+      const stake = this.pickEpicBotStake(botCfg.min, botCfg.max);
+      this.participants.push({
+        id: uuidv4(),
+        userId: null,
+        username: 'Epic Bot',
+        avatarColor: '#8b5cf6',
+        amount: roundTon(stake.amount),
+        chance: 0,
+        giftNames: stake.giftNames,
+        giftIconKey: stake.giftIconKey,
+        isBot: true,
+      });
+    }
     this.emit();
 
-    let botIndex = 2;
     this.timer = setInterval(() => {
       this.countdown--;
-      // Occasionally add another bot participant during countdown
-      if ((this.countdown === 11 || this.countdown === 6) && botIndex < shuffled.length && this.participants.length < 6) {
-        this.addBotEntry(shuffled[botIndex++], [0.3, 1.0, 2.0, 3.5][Math.floor(Math.random() * 4)]);
-      }
 
       if (this.countdown <= 0) {
         if (this.timer) clearInterval(this.timer);
+        if (this.participants.length < 2) {
+          // Wait until at least 2 participants (e.g., Epic Bot + 1 real player) are in the pot
+          this.countdown = 15;
+          this.emit();
+          this.startNewRound();
+          return;
+        }
         this.spinWinner();
       } else {
         this.emit();
       }
     }, 1000);
-  }
-
-  private addBotEntry(name: string, amount: number): void {
-    this.participants.push({
-      id: uuidv4(),
-      userId: null,
-      username: name,
-      avatarColor: COLORS[this.participants.length % COLORS.length],
-      amount: roundTon(amount),
-      chance: 0,
-      giftNames: [],
-      isBot: true,
-    });
   }
 
   private spinWinner(): void {
@@ -139,6 +171,7 @@ export class PvpEngine {
         break;
       }
     }
+    this.winnerParticipantId = picked.id;
 
     // Build 45-slot roulette tape proportional to chances, locking winner at index 34
     const tape: Array<{ username: string; avatarColor: string; chance: number }> = [];
@@ -218,6 +251,7 @@ export class PvpEngine {
 
     let stake = roundTon(Math.max(0, amount));
     const giftNames: string[] = [];
+    let firstGiftIconKey: string | undefined;
 
     const tx = db.transaction(() => {
       if (inventoryIds.length > 0) {
@@ -225,17 +259,18 @@ export class PvpEngine {
           const row = db
             .prepare(
               `
-              SELECT ui.id, g.name, g.price
+              SELECT ui.id, g.name, g.price, g.icon_key
               FROM user_inventory ui
               JOIN gifts g ON g.id = ui.gift_id
               WHERE ui.id = ? AND ui.user_id = ? AND ui.status = 'available'
             `
             )
-            .get(invId, userId) as { id: string; name: string; price: number } | undefined;
+            .get(invId, userId) as { id: string; name: string; price: number; icon_key: string } | undefined;
           if (!row) throw new Error('Selected gift is no longer available');
           db.prepare("UPDATE user_inventory SET status = 'in_game' WHERE id = ?").run(row.id);
           stake = roundTon(stake + row.price);
           giftNames.push(row.name);
+          if (!firstGiftIconKey) firstGiftIconKey = row.icon_key;
         }
       }
       if (stake < 0.05) throw new Error('Minimum PvP entry is 0.05 TON');
@@ -253,6 +288,7 @@ export class PvpEngine {
     if (existing) {
       existing.amount = roundTon(existing.amount + stake);
       existing.giftNames.push(...giftNames);
+      if (firstGiftIconKey && !existing.giftIconKey) existing.giftIconKey = firstGiftIconKey;
     } else {
       this.participants.push({
         id: uuidv4(),
@@ -262,6 +298,7 @@ export class PvpEngine {
         amount: stake,
         chance: 0,
         giftNames,
+        giftIconKey: firstGiftIconKey,
         isBot: false,
       });
     }

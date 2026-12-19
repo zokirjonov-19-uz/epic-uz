@@ -1,5 +1,24 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Bot, Check, CheckCircle2, Copy, Gift, KeyRound, Plus, Send, Shield, Trash2, Users, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Bot,
+  Check,
+  CheckCircle2,
+  Copy,
+  Flame,
+  Gift,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  Save,
+  Send,
+  Shield,
+  Snowflake,
+  Swords,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { TonIcon } from '../components/TonIcon';
 
@@ -19,6 +38,15 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
   const [ubBusy, setUbBusy] = useState(false);
   const [ubSessionString, setUbSessionString] = useState('');
   const [ubAccountInfo, setUbAccountInfo] = useState('');
+  const [tvtBotEnabled, setTvtBotEnabled] = useState(true);
+  const [tvtBotMin, setTvtBotMin] = useState('0.5');
+  const [tvtBotMax, setTvtBotMax] = useState('15');
+  const [pvpBotEnabled, setPvpBotEnabled] = useState(true);
+  const [pvpBotMin, setPvpBotMin] = useState('0.5');
+  const [pvpBotMax, setPvpBotMax] = useState('10');
+  const [livePriceSyncEnabled, setLivePriceSyncEnabled] = useState(true);
+  const [savingBots, setSavingBots] = useState(false);
+  const [syncingPrices, setSyncingPrices] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newType, setNewType] = useState<'balance' | 'free_box'>('balance');
@@ -26,7 +54,20 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
   const [newMax, setNewMax] = useState('100');
 
   const loadAll = () => {
-    apiRequest('/admin/stats').then(setStats).catch((e) => onToast(e.message, 'error'));
+    apiRequest('/admin/stats')
+      .then((s) => {
+        setStats(s);
+        if (s?.settings) {
+          setTvtBotEnabled(Boolean(s.settings.tvtBotEnabled));
+          setTvtBotMin(String(s.settings.tvtBotMin ?? '0.5'));
+          setTvtBotMax(String(s.settings.tvtBotMax ?? '15'));
+          setPvpBotEnabled(Boolean(s.settings.pvpBotEnabled));
+          setPvpBotMin(String(s.settings.pvpBotMin ?? '0.5'));
+          setPvpBotMax(String(s.settings.pvpBotMax ?? '10'));
+          setLivePriceSyncEnabled(Boolean(s.settings.livePriceSyncEnabled));
+        }
+      })
+      .catch((e) => onToast(e.message, 'error'));
     apiRequest(`/admin/users?q=${encodeURIComponent(searchQ)}`).then((r) => setUsers(r.users || [])).catch(() => {});
     apiRequest('/admin/cases').then((r) => setCases(r.cases || [])).catch(() => {});
     apiRequest('/admin/withdrawals').then((r) => setWithdrawals(r.withdrawals || [])).catch(() => {});
@@ -35,6 +76,43 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
   };
 
   useEffect(loadAll, [tab]);
+
+  const saveBotAndPriceSettings = async () => {
+    setSavingBots(true);
+    try {
+      await apiRequest('/admin/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          tvtBotEnabled,
+          tvtBotMin: parseFloat(tvtBotMin) || 0.5,
+          tvtBotMax: parseFloat(tvtBotMax) || 15,
+          pvpBotEnabled,
+          pvpBotMin: parseFloat(pvpBotMin) || 0.5,
+          pvpBotMax: parseFloat(pvpBotMax) || 10,
+          livePriceSyncEnabled,
+        }),
+      });
+      onToast('Bot va narx sozlamalari saqlandi!', 'success');
+      loadAll();
+    } catch (e: any) {
+      onToast(e.message || 'Saqlashda xato', 'error');
+    } finally {
+      setSavingBots(false);
+    }
+  };
+
+  const triggerLivePriceSync = async () => {
+    setSyncingPrices(true);
+    try {
+      const res = await apiRequest('/admin/prices/sync', { method: 'POST' });
+      onToast(`Jonli narxlar yangilandi (${res.updatedCount} ta gift)!`, 'success');
+      loadAll();
+    } catch (e: any) {
+      onToast(e.message || 'Narxlarni yangilashda xato', 'error');
+    } finally {
+      setSyncingPrices(false);
+    }
+  };
 
   const sendUserbotCode = async () => {
     if (!ubPhone.trim()) return;
@@ -187,36 +265,172 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
       </div>
 
       {tab === 'overview' && stats && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <div className="panel">
-            <div className="small-label">Total Users</div>
-            <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>{stats.totalUsers}</div>
-          </div>
-          <div className="panel">
-            <div className="small-label">Confirmed Deposits</div>
-            <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>
-              <TonIcon size={16} /> {stats.totalDeposits}
+        <div className="col" style={{ gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="panel">
+              <div className="small-label">Total Users</div>
+              <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>{stats.totalUsers}</div>
+            </div>
+            <div className="panel">
+              <div className="small-label">Confirmed Deposits</div>
+              <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>
+                <TonIcon size={16} /> {stats.totalDeposits}
+              </div>
+            </div>
+            <div className="panel">
+              <div className="small-label">Total Wagered</div>
+              <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>
+                <TonIcon size={16} /> {stats.totalWagered}
+              </div>
+            </div>
+            <div className="panel">
+              <div className="small-label">House Profit</div>
+              <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: stats.houseProfit >= 0 ? '#4ade80' : '#f87171' }}>
+                <TonIcon size={16} /> {stats.houseProfit}
+              </div>
+            </div>
+            <div className="panel">
+              <div className="small-label">Total Games Played</div>
+              <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>{stats.totalGames}</div>
+            </div>
+            <div className="panel">
+              <div className="small-label">Pending Withdrawals</div>
+              <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: '#fbbf24' }}>{stats.pendingWithdrawals}</div>
             </div>
           </div>
-          <div className="panel">
-            <div className="small-label">Total Wagered</div>
-            <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>
-              <TonIcon size={16} /> {stats.totalWagered}
+
+          {/* Ice & Fire Bots + PvP Epic Bot Settings */}
+          <div className="panel col" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <Bot size={17} color="#a855f7" />
+              <span style={{ fontWeight: 800 }}>PvP &amp; Ice/Fire Bot Sozlamalari</span>
             </div>
-          </div>
-          <div className="panel">
-            <div className="small-label">House Profit</div>
-            <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: stats.houseProfit >= 0 ? '#4ade80' : '#f87171' }}>
-              <TonIcon size={16} /> {stats.houseProfit}
+
+            {/* Ice Bot & Fire Bot */}
+            <div className="col" style={{ gap: 6, padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.03)' }}>
+              <div className="row-between">
+                <div className="row" style={{ gap: 6, fontSize: 13, fontWeight: 800 }}>
+                  <Snowflake size={14} color="#38bdf8" />
+                  <Flame size={14} color="#fb923c" />
+                  <span>Ice Bot &amp; Fire Bot (TvT)</span>
+                </div>
+                <button
+                  className="pill-stat"
+                  style={{ color: tvtBotEnabled ? '#4ade80' : '#f87171' }}
+                  onClick={() => setTvtBotEnabled((v) => !v)}
+                >
+                  {tvtBotEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Min stake (TON)</div>
+                  <input
+                    type="number"
+                    step="0.1"
+                    className="input-field"
+                    value={tvtBotMin}
+                    onChange={(e) => setTvtBotMin(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Max stake (TON)</div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    className="input-field"
+                    value={tvtBotMax}
+                    onChange={(e) => setTvtBotMax(e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
+
+            {/* Epic Bot (PvP Wheel) */}
+            <div className="col" style={{ gap: 6, padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.03)' }}>
+              <div className="row-between">
+                <div className="row" style={{ gap: 6, fontSize: 13, fontWeight: 800 }}>
+                  <Swords size={14} color="#fbbf24" />
+                  <span>Epic Bot (PvP Baraban)</span>
+                </div>
+                <button
+                  className="pill-stat"
+                  style={{ color: pvpBotEnabled ? '#4ade80' : '#f87171' }}
+                  onClick={() => setPvpBotEnabled((v) => !v)}
+                >
+                  {pvpBotEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Min stake (TON)</div>
+                  <input
+                    type="number"
+                    step="0.1"
+                    className="input-field"
+                    value={pvpBotMin}
+                    onChange={(e) => setPvpBotMin(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Max stake (TON)</div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    className="input-field"
+                    value={pvpBotMax}
+                    onChange={(e) => setPvpBotMax(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button className="btn-primary" disabled={savingBots} onClick={saveBotAndPriceSettings}>
+              <Save size={15} /> {savingBots ? 'Saqlanmoqda...' : 'Bot sozlamalarini saqlash'}
+            </button>
           </div>
-          <div className="panel">
-            <div className="small-label">Total Games Played</div>
-            <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>{stats.totalGames}</div>
-          </div>
-          <div className="panel">
-            <div className="small-label">Pending Withdrawals</div>
-            <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: '#fbbf24' }}>{stats.pendingWithdrawals}</div>
+
+          {/* Live Gift Price Sync (MRKT / Portals / Getgems / Fragment) */}
+          <div className="panel col" style={{ gap: 8 }}>
+            <div className="row-between">
+              <div className="row" style={{ gap: 8 }}>
+                <RefreshCw size={16} color="#38bdf8" />
+                <span style={{ fontWeight: 800 }}>Jonli Gift Narxlari (MRKT / Portals)</span>
+              </div>
+              <button
+                className="pill-stat"
+                style={{ color: livePriceSyncEnabled ? '#4ade80' : '#f87171' }}
+                onClick={async () => {
+                  const next = !livePriceSyncEnabled;
+                  setLivePriceSyncEnabled(next);
+                  await apiRequest('/admin/settings', {
+                    method: 'POST',
+                    body: JSON.stringify({ livePriceSyncEnabled: next }),
+                  }).catch(() => {});
+                }}
+              >
+                {livePriceSyncEnabled ? 'AUTO ON' : 'AUTO OFF'}
+              </button>
+            </div>
+            <div className="muted" style={{ fontSize: 12 }}>
+              Oxirgi yangilanish:{' '}
+              <b>
+                {stats.priceSync?.lastSyncAt
+                  ? new Date(stats.priceSync.lastSyncAt).toLocaleTimeString()
+                  : 'Kutilmoqda...'}
+              </b>
+              {stats.priceSync?.sources && Object.keys(stats.priceSync.sources).length > 0 && (
+                <span>
+                  {' • '}
+                  {Object.entries(stats.priceSync.sources)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(', ')}
+                </span>
+              )}
+            </div>
+            <button className="btn-primary btn-green" disabled={syncingPrices} onClick={triggerLivePriceSync}>
+              <RefreshCw size={15} /> {syncingPrices ? 'Yangilanmoqda...' : 'Narxlarni hozir yangilash'}
+            </button>
           </div>
         </div>
       )}
@@ -412,7 +626,7 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
             {ubStep === 'phone' && (
               <>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
-                  Render Free’da Shell yo‘qligi sababli shu yerdan `@EpickV2` ga kirib, `TG_SESSION_STRING` kodini olishingiz mumkin.
+                  Render Free’da Shell yo‘qligi sababli shu yerdan <b>@EpickV2</b> ga kirib, <b>TG_SESSION_STRING</b> kodini olishingiz mumkin.
                 </div>
                 <input
                   className="input-field"

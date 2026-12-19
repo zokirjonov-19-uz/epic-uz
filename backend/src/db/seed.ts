@@ -1,4 +1,4 @@
-import { db, initSchema, setSetting } from './database.js';
+import { db, getSetting, initSchema, setSetting, type CaseRow, type GiftRow } from './database.js';
 import { config } from '../config.js';
 
 interface SeedGift {
@@ -99,9 +99,39 @@ export const SEED_GIFTS: SeedGift[] = [
   { id: 'instant_ramen', slug: 'instant-ramen', name: 'Instant Ramen', skin: 'Random', price: 0.47, rarity: 'common', bg_color: '#322419', icon_key: 'ramen' },
   { id: 'chill_flame', slug: 'chill-flame', name: 'Chill Flame', skin: 'Random', price: 0.47, rarity: 'common', bg_color: '#18302c', icon_key: 'flame' },
 
-  // Balance rewards (exact from Free24 & paid boxes in video)
+  // Additional real Telegram Collectible Gifts covering intermediate price brackets (synced live via MRKT/Portals/Fragment)
+  { id: 'lol_pop', slug: 'lol-pop', name: 'Lol Pop', skin: 'Random', price: 1.9, rarity: 'common', bg_color: '#361c2d', icon_key: 'lol_pop' },
+  { id: 'candy_cane', slug: 'candy-cane', name: 'Candy Cane', skin: 'Random', price: 2.35, rarity: 'common', bg_color: '#351c24', icon_key: 'candy_cane' },
+  { id: 'tama_gadget', slug: 'tama-gadget', name: 'Tama Gadget', skin: 'Random', price: 2.9, rarity: 'common', bg_color: '#1f2842', icon_key: 'tama_gadget' },
+  { id: 'sakura_flower', slug: 'sakura-flower', name: 'Sakura Flower', skin: 'Random', price: 3.45, rarity: 'common', bg_color: '#381f32', icon_key: 'sakura_flower' },
+  { id: 'snow_globe', slug: 'snow-globe', name: 'Snow Globe', skin: 'Random', price: 3.95, rarity: 'common', bg_color: '#1a2f44', icon_key: 'snow_globe' },
+  { id: 'evil_eye', slug: 'evil-eye', name: 'Evil Eye', skin: 'Random', price: 6.4, rarity: 'uncommon', bg_color: '#182b48', icon_key: 'evil_eye' },
+  { id: 'hex_pot', slug: 'hex-pot', name: 'Hex Pot', skin: 'Random', price: 7.2, rarity: 'uncommon', bg_color: '#2c1e3c', icon_key: 'hex_pot' },
+  { id: 'hanging_star', slug: 'hanging-star', name: 'Hanging Star', skin: 'Random', price: 13.99, rarity: 'uncommon', bg_color: '#2e2918', icon_key: 'hanging_star' },
+  { id: 'love_potion', slug: 'love-potion', name: 'Love Potion', skin: 'Random', price: 17.5, rarity: 'uncommon', bg_color: '#3c1b30', icon_key: 'love_potion' },
+  { id: 'voodoo_doll', slug: 'voodoo-doll', name: 'Voodoo Doll', skin: 'Random', price: 21.8, rarity: 'uncommon', bg_color: '#2a2034', icon_key: 'voodoo_doll' },
+  { id: 'flying_broom', slug: 'flying-broom', name: 'Flying Broom', skin: 'Random', price: 27.5, rarity: 'uncommon', bg_color: '#282235', icon_key: 'flying_broom' },
+  { id: 'swag_bag', slug: 'swag-bag', name: 'Swag Bag', skin: 'Random', price: 34.0, rarity: 'rare', bg_color: '#1c2b3a', icon_key: 'swag_bag' },
+  { id: 'neko_helmet', slug: 'neko-helmet', name: 'Neko Helmet', skin: 'Random', price: 42.5, rarity: 'rare', bg_color: '#331d38', icon_key: 'neko_helmet' },
+  { id: 'swiss_watch', slug: 'swiss-watch', name: 'Swiss Watch', skin: 'Random', price: 68.0, rarity: 'rare', bg_color: '#1f2838', icon_key: 'swiss_watch' },
+  { id: 'magic_potion', slug: 'magic-potion', name: 'Magic Potion', skin: 'Random', price: 92.0, rarity: 'rare', bg_color: '#241c44', icon_key: 'magic_potion' },
+  { id: 'ion_gem', slug: 'ion-gem', name: 'Ion Gem', skin: 'Random', price: 108.0, rarity: 'epic', bg_color: '#162d48', icon_key: 'ion_gem' },
+  { id: 'hoarse_horse', slug: 'hoarse-horse', name: 'Hoarse Horse', skin: 'Random', price: 153.0, rarity: 'epic', bg_color: '#2d241c', icon_key: 'hoarse_horse' },
+  { id: 'westside_sign', slug: 'westside-sign', name: 'Westside Sign', skin: 'Random', price: 245.0, rarity: 'epic', bg_color: '#2e2418', icon_key: 'westside_sign' },
+
+  // Balance rewards (Free24, Free, and fallback tiers for low-price cases below live NFT floor)
+  { id: 'bal_60', slug: 'bal-60', name: '6.0 TON Balance', skin: 'Balance', price: 6.0, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 6.0 },
+  { id: 'bal_50', slug: 'bal-50', name: '5.0 TON Balance', skin: 'Balance', price: 5.0, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 5.0 },
+  { id: 'bal_35', slug: 'bal-35', name: '3.5 TON Balance', skin: 'Balance', price: 3.5, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 3.5 },
+  { id: 'bal_25', slug: 'bal-25', name: '2.5 TON Balance', skin: 'Balance', price: 2.5, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 2.5 },
+  { id: 'bal_20', slug: 'bal-20', name: '2.0 TON Balance', skin: 'Balance', price: 2.0, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 2.0 },
+  { id: 'bal_15', slug: 'bal-15', name: '1.5 TON Balance', skin: 'Balance', price: 1.5, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 1.5 },
+  { id: 'bal_075', slug: 'bal-075', name: '0.75 TON Balance', skin: 'Balance', price: 0.75, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.75 },
+  { id: 'bal_035', slug: 'bal-035', name: '0.35 TON Balance', skin: 'Balance', price: 0.35, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.35 },
+  { id: 'bal_02', slug: 'bal-02', name: '0.2 TON Balance', skin: 'Balance', price: 0.2, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.2 },
   { id: 'bal_01', slug: 'bal-01', name: '0.1 TON Balance', skin: 'Balance', price: 0.1, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.1 },
   { id: 'bal_005', slug: 'bal-005', name: '0.05 TON Balance', skin: 'Balance', price: 0.05, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.05 },
+  { id: 'bal_003', slug: 'bal-003', name: '0.03 TON Balance', skin: 'Balance', price: 0.03, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.03 },
   { id: 'bal_001', slug: 'bal-001', name: '0.01 TON Balance', skin: 'Balance', price: 0.01, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.01 },
   { id: 'bal_0005', slug: 'bal-0005', name: '0.005 TON Balance', skin: 'Balance', price: 0.005, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.005 },
   { id: 'bal_0002', slug: 'bal-0002', name: '0.002 TON Balance', skin: 'Balance', price: 0.002, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.002 },
@@ -211,54 +241,117 @@ function buildCaseItems(caseDef: SeedCase): Array<{ gift_id: string; weight: num
     ];
   }
 
-  // Price-calibrated pools for all other 25 boxes so RTP is realistic and every box has rich variety
-  const p = Math.max(0.1, caseDef.price);
-  const eligible = SEED_GIFTS.filter((g) => {
-    if (g.is_balance_reward) return p <= 5 && g.price <= p;
-    return g.price >= p * 0.12 && g.price <= p * 85;
-  });
+  return buildTieredPoolForPrice(caseDef.price, SEED_GIFTS as unknown as GiftRow[]);
+}
 
-  // Ensure at least 14 items per box
-  const pool =
-    eligible.length >= 12
-      ? eligible.slice(0, 22)
-      : [...SEED_GIFTS.filter((g) => !g.is_balance_reward).slice(-16), ...SEED_GIFTS.slice(0, 4)];
+const PAID_CASE_TIERS = [
+  { prob: 40, minRatio: 0.08, maxRatio: 0.85, maxItems: 5 },
+  { prob: 20, minRatio: 0.85, maxRatio: 1.25, maxItems: 3 },
+  { prob: 30, minRatio: 1.25, maxRatio: 2.5, maxItems: 4 },
+  { prob: 4, minRatio: 2.5, maxRatio: 5.0, maxItems: 3 },
+  { prob: 4, minRatio: 5.0, maxRatio: 10.0, maxItems: 3 },
+  { prob: 2, minRatio: 10.0, maxRatio: 200.01, maxItems: 4 },
+] as const;
 
-  return pool.map((g) => {
-    const ratio = g.price / p;
-    let weight = 10;
-    if (ratio >= 20) weight = 0.08;
-    else if (ratio >= 10) weight = 0.25;
-    else if (ratio >= 5) weight = 0.7;
-    else if (ratio >= 2.5) weight = 2.2;
-    else if (ratio >= 1.2) weight = 7.5;
-    else if (ratio >= 0.7) weight = 18;
-    else if (ratio >= 0.35) weight = 36;
-    else weight = 52;
-    return { gift_id: g.id, weight };
+function buildTieredPoolForPrice(casePrice: number, allGifts: GiftRow[]): Array<{ gift_id: string; weight: number }> {
+  const p = Math.max(0.1, casePrice);
+  const nftGifts = allGifts.filter((g) => !g.is_balance_reward);
+  const balGifts = allGifts.filter((g) => Boolean(g.is_balance_reward));
+  const used = new Set<string>();
+  const result: Array<{ gift_id: string; weight: number }> = [];
+
+  for (const tier of PAID_CASE_TIERS) {
+    let inTier = nftGifts
+      .filter((g) => {
+        if (used.has(g.id)) return false;
+        const ratio = g.price / p;
+        return ratio >= tier.minRatio && ratio < tier.maxRatio;
+      })
+      .sort((a, b) => a.price - b.price);
+
+    // If live NFT floors are above this tier (e.g. Farm 0.1 or Winter 3.5), fill the tier with TON balance rewards
+    if (inTier.length === 0) {
+      inTier = balGifts
+        .filter((g) => {
+          if (used.has(g.id)) return false;
+          const ratio = g.price / p;
+          return ratio >= tier.minRatio && ratio < tier.maxRatio;
+        })
+        .sort((a, b) => a.price - b.price);
+    }
+
+    let chosen: GiftRow[] = [];
+    if (inTier.length <= tier.maxItems) {
+      chosen = inTier;
+    } else {
+      const step = (inTier.length - 1) / (tier.maxItems - 1);
+      for (let i = 0; i < tier.maxItems; i++) {
+        const g = inTier[Math.round(i * step)];
+        if (g && !chosen.includes(g)) chosen.push(g);
+      }
+    }
+
+    if (chosen.length > 0) {
+      const perItemWeight = Math.round((tier.prob / chosen.length) * 100) / 100;
+      for (const g of chosen) {
+        used.add(g.id);
+        result.push({ gift_id: g.id, weight: Math.max(0.05, perItemWeight) });
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Rebuilds case_items for every paid case (price > 0) using CURRENT live gift prices
+ * so all 6 drop tiers (40% minus, 20% own price, 30% 1.25-2.5x, 4% 2.5-5x, 4% 5-10x, 2% 10-200x)
+ * stay accurately populated even as live market prices move.
+ */
+export function rebuildPaidCasePools(): void {
+  const allGifts = db.prepare('SELECT * FROM gifts').all() as GiftRow[];
+  const paidCases = db.prepare('SELECT * FROM cases WHERE price > 0').all() as CaseRow[];
+  if (allGifts.length === 0 || paidCases.length === 0) return;
+
+  const delItems = db.prepare('DELETE FROM case_items WHERE case_id = ?');
+  const insItem = db.prepare('INSERT INTO case_items (case_id, gift_id, weight) VALUES (?, ?, ?)');
+
+  const tx = db.transaction(() => {
+    for (const c of paidCases) {
+      const pool = buildTieredPoolForPrice(c.price, allGifts);
+      if (pool.length === 0) continue;
+      delItems.run(c.id);
+      for (const item of pool) {
+        insItem.run(c.id, item.gift_id, item.weight);
+      }
+    }
   });
+  tx();
+}
+
+function ensureSetting(key: string, defaultValue: string): void {
+  if (!getSetting(key, '')) {
+    setSetting(key, defaultValue);
+  }
 }
 
 export function seedDatabase(): void {
   initSchema();
 
-  const existingGifts = (db.prepare('SELECT COUNT(*) as c FROM gifts').get() as { c: number }).c;
-  if (existingGifts === 0) {
-    const insertGift = db.prepare(`
-      INSERT OR REPLACE INTO gifts (id, slug, name, skin, price, rarity, bg_color, icon_key, is_balance_reward, balance_amount)
-      VALUES (@id, @slug, @name, @skin, @price, @rarity, @bg_color, @icon_key, @is_balance_reward, @balance_amount)
-    `);
-    const tx = db.transaction(() => {
-      for (const g of SEED_GIFTS) {
-        insertGift.run({
-          ...g,
-          is_balance_reward: g.is_balance_reward || 0,
-          balance_amount: g.balance_amount || 0,
-        });
-      }
-    });
-    tx();
-  }
+  // Upsert any missing seed gifts (INSERT OR IGNORE preserves live-synced prices for existing gifts)
+  const insertGift = db.prepare(`
+    INSERT OR IGNORE INTO gifts (id, slug, name, skin, price, rarity, bg_color, icon_key, is_balance_reward, balance_amount)
+    VALUES (@id, @slug, @name, @skin, @price, @rarity, @bg_color, @icon_key, @is_balance_reward, @balance_amount)
+  `);
+  db.transaction(() => {
+    for (const g of SEED_GIFTS) {
+      insertGift.run({
+        ...g,
+        is_balance_reward: g.is_balance_reward || 0,
+        balance_amount: g.balance_amount || 0,
+      });
+    }
+  })();
 
   const existingCases = (db.prepare('SELECT COUNT(*) as c FROM cases').get() as { c: number }).c;
   if (existingCases === 0) {
@@ -279,6 +372,9 @@ export function seedDatabase(): void {
     });
     tx();
   }
+
+  // Always align all paid case pools to the exact 6-tier drop curve
+  rebuildPaidCasePools();
 
   // Seed default tasks
   const existingTasks = (db.prepare('SELECT COUNT(*) as c FROM tasks').get() as { c: number }).c;
@@ -324,30 +420,17 @@ export function seedDatabase(): void {
     db.prepare(`DELETE FROM users WHERE telegram_id = '100001'`).run();
   }
 
-  // Seed initial live drops only if empty
-  const existingDrops = (db.prepare('SELECT COUNT(*) as c FROM live_drops').get() as { c: number }).c;
-  if (existingDrops === 0) {
-    const now = Date.now();
-    const insertDrop = db.prepare(`
-      INSERT INTO live_drops (user_id, username, gift_id, case_id, source, price, created_at)
-      VALUES (?, ?, ?, ?, 'case', ?, ?)
-    `);
-    const sampleDrops = [
-      ['EpicV2', 'nail_bracelet', 'vip', 178.49],
-      ['EpicV2', 'banded_ring', 'ring', 63.91],
-      ['EpicV2', 'astral_shard', 'winter', 186.27],
-      ['EpicV2', 'jolly_chimp', 'winter', 15.04],
-      ['EpicV2', 'diamond_ring', 'free24', 55.91],
-    ] as const;
-    sampleDrops.forEach((d, idx) => {
-      insertDrop.run(null, d[0], d[1], d[2], d[3], now - idx * 120000);
-    });
-  }
-
-  // Default global settings
-  setSetting('referral_commission_pct', '10');
-  setSetting('sell_back_pct', '95');
-  setSetting('leaderboard_ends_at', String(Date.now() + 1000 * 60 * 60 * 24 * 6 + 1000 * 60 * 60 * 2));
-  setSetting('pvp_leaderboard_ends_at', String(Date.now() + 1000 * 60 * 60 * 24 * 5 + 1000 * 60 * 60 * 2));
-  setSetting('maintenance_mode', 'false');
+  // Default global settings (non-destructive so Admin Panel updates persist)
+  ensureSetting('referral_commission_pct', '10');
+  ensureSetting('sell_back_pct', '95');
+  ensureSetting('leaderboard_ends_at', String(Date.now() + 1000 * 60 * 60 * 24 * 6 + 1000 * 60 * 60 * 2));
+  ensureSetting('pvp_leaderboard_ends_at', String(Date.now() + 1000 * 60 * 60 * 24 * 5 + 1000 * 60 * 60 * 2));
+  ensureSetting('maintenance_mode', 'false');
+  ensureSetting('tvt_bot_enabled', 'true');
+  ensureSetting('tvt_bot_min', '0.5');
+  ensureSetting('tvt_bot_max', '15');
+  ensureSetting('pvp_bot_enabled', 'true');
+  ensureSetting('pvp_bot_min', '0.5');
+  ensureSetting('pvp_bot_max', '10');
+  ensureSetting('live_price_sync_enabled', 'true');
 }

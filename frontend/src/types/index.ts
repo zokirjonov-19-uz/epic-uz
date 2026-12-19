@@ -110,6 +110,8 @@ export interface PvpParticipant {
   amount: number;
   chance: number;
   giftNames: string[];
+  giftIconKey?: string;
+  isBot?: boolean;
 }
 
 export interface PvpState {
@@ -120,6 +122,7 @@ export interface PvpState {
   participants: PvpParticipant[];
   rouletteTape: Array<{ username: string; avatarColor: string; chance: number }>;
   winIndex: number;
+  winnerParticipantId?: string | null;
   winner: {
     username: string;
     avatarColor: string;
@@ -139,6 +142,9 @@ export interface TvtPlayer {
   amount: number;
   teamSharePct: number;
   profit: number;
+  giftName?: string;
+  giftIconKey?: string;
+  isBot?: boolean;
 }
 
 export interface TvtState {
@@ -151,6 +157,7 @@ export interface TvtState {
   fireChance: number;
   players: TvtPlayer[];
   winningTeam: 'ice' | 'fire' | null;
+  stoneLandingPct: number | null;
   payouts: TvtPlayer[];
 }
 

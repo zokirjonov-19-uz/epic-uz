@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Gift, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bot, Gift, Users } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { getSocket } from '../api/socket';
+import { GiftArtwork } from '../components/GiftArtwork';
 import { GiftSelectModal } from '../components/GiftSelectModal';
 import { TonIcon } from '../components/TonIcon';
 import type { AppConfig, InventoryItem, PvpState, Route } from '../types';
@@ -13,6 +14,9 @@ interface PvPGamePageProps {
   onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
 
+const WHEEL_SLOTS = 12;
+const SLOT_ANGLE = 360 / WHEEL_SLOTS;
+
 export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: PvPGamePageProps) {
   const [state, setState] = useState<PvpState | null>(null);
   const [betMode, setBetMode] = useState<'ton' | 'gift'>('ton');
@@ -21,6 +25,10 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
   const [selectedGiftIds, setSelectedGiftIds] = useState<string[]>([]);
   const [showGiftModal, setShowGiftModal] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [wheelDeg, setWheelDeg] = useState(0);
+  const [wheelAnimated, setWheelAnimated] = useState(false);
+  const stripViewportRef = useRef<HTMLDivElement | null>(null);
+  const lastSpunRoundRef = useRef<number>(0);
 
   useEffect(() => {
     apiRequest<PvpState>('/games/pvp/state').then(setState).catch(() => {});
@@ -32,6 +40,88 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
       socket.off('pvp:state', onUpdate);
     };
   }, []);
+
+  const participants = state?.participants || [];
+
+  // Build 12 evenly distributed cards around a full 360-degree circle
+  const wheelCards = useMemo(() => {
+    if (participants.length === 0) {
+      return Array.from({ length: WHEEL_SLOTS }, () => null);
+    }
+    const total = participants.reduce((s, p) => s + Math.max(0.01, p.amount), 0);
+    // Proportional slot assignment ensuring every participant gets at least 1 card
+    const counts = participants.map((p) => Math.max(1, Math.round((p.amount / total) * WHEEL_SLOTS)));
+    let sum = counts.reduce((a, b) => a + b, 0);
+    while (sum > WHEEL_SLOTS) {
+      let maxIdx = 0;
+      for (let i = 1; i < counts.length; i++) {
+        if (counts[i] > counts[maxIdx]) maxIdx = i;
+      }
+      if (counts[maxIdx] > 1) {
+        counts[maxIdx]--;
+        sum--;
+      } else {
+        break;
+      }
+    }
+    while (sum < WHEEL_SLOTS) {
+      let maxIdx = 0;
+      for (let i = 1; i < participants.length; i++) {
+        if (participants[i].amount > participants[maxIdx].amount) maxIdx = i;
+      }
+      counts[maxIdx]++;
+      sum++;
+    }
+
+    // Interleave cards around the 12 slots so colors look evenly spread
+    const remaining = [...counts];
+    const arranged: Array<(typeof participants)[number] | null> = [];
+    let guard = 0;
+    while (arranged.length < WHEEL_SLOTS && guard < 100) {
+      guard++;
+      for (let i = 0; i < participants.length && arranged.length < WHEEL_SLOTS; i++) {
+        if (remaining[i] > 0) {
+          arranged.push(participants[i]);
+          remaining[i]--;
+        }
+      }
+    }
+    while (arranged.length < WHEEL_SLOTS) arranged.push(participants[0] || null);
+    return arranged;
+  }, [participants]);
+
+  // Trigger smooth in-place rotation landing directly on the winning card under the 12 o'clock pointer
+  useEffect(() => {
+    if (!state) return;
+    if (state.phase === 'countdown' || state.phase === 'waiting') {
+      if (lastSpunRoundRef.current !== 0) {
+        lastSpunRoundRef.current = 0;
+        setWheelAnimated(false);
+        setWheelDeg(0);
+      }
+      return;
+    }
+
+    if (state.phase === 'spinning' && lastSpunRoundRef.current !== state.roundId) {
+      lastSpunRoundRef.current = state.roundId;
+      let targetSlot = 0;
+      if (state.winnerParticipantId) {
+        const idx = wheelCards.findIndex((c) => c?.id === state.winnerParticipantId);
+        if (idx >= 0) targetSlot = idx;
+      }
+      // Card i sits at i * SLOT_ANGLE clockwise; rotating wheel by (360 - i * SLOT_ANGLE) brings it to 0 deg (12 o'clock)
+      const landingMod = (360 - targetSlot * SLOT_ANGLE) % 360;
+      const targetAngle = 5 * 360 + landingMod;
+      setWheelAnimated(false);
+      setWheelDeg(0);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setWheelAnimated(true);
+          setWheelDeg(targetAngle);
+        });
+      });
+    }
+  }, [state?.phase, state?.roundId, state?.winnerParticipantId, wheelCards]);
 
   const handleJoin = async () => {
     setBusy(true);
@@ -54,17 +144,13 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
     }
   };
 
-  // Build 7 radial fan cards around the center hub (exact 1:1 Epic Gift radial wheel!)
-  const participants = state?.participants || [];
-  const fanSlots = Array.from({ length: 7 }, (_, i) => participants[i % Math.max(1, participants.length)] || null);
-  const fanAngles = [-82, -55, -28, 0, 28, 55, 82];
-
   const isSpinning = state?.phase === 'spinning' || state?.phase === 'result';
-  const tapeOffset = isSpinning && state ? -(state.winIndex * 88 - 150) : 0;
+  const viewportWidth = stripViewportRef.current?.clientWidth || 340;
+  const tapeOffset = isSpinning && state ? Math.round(viewportWidth / 2 - (state.winIndex * 88 + 40)) : 0;
 
   return (
     <div className="col" style={{ gap: 10 }}>
-      {/* 1:1 Split Last Game / Top of the Day Header */}
+      {/* Split Last Game / Top of the Day Header */}
       {state && (
         <div className="pvp-stats-bar">
           <div className="pvp-stat-col">
@@ -95,30 +181,41 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
         </div>
       )}
 
-      {/* 1:1 Radial Fan Wheel of Curved Stake Cards matching Telegram Screenshot */}
+      {/* Centered In-Place 12-Card Radial Roulette Wheel */}
       <div className="pvp-radial-stage">
-        <div className={`pvp-radial-ring ${state?.phase === 'spinning' ? 'spinning' : ''}`}>
-          {fanSlots.map((p, idx) => {
-            const angle = fanAngles[idx];
+        <div className="pvp-wheel-pointer" />
+        <div
+          className="pvp-radial-ring"
+          style={{
+            transform: `rotate(${wheelDeg}deg)`,
+            transition: wheelAnimated ? 'transform 4.6s cubic-bezier(0.1, 0.86, 0.16, 1)' : 'none',
+          }}
+        >
+          {wheelCards.map((p, idx) => {
+            const angle = idx * SLOT_ANGLE;
             const accent = p?.avatarColor || '#334155';
             return (
               <div
                 key={idx}
                 className="pvp-fan-sector"
                 style={{
-                  transform: `translate(-50%, 0) rotate(${angle}deg)`,
+                  transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-128px)`,
                   borderTopColor: accent,
                   opacity: p ? 1 : 0.35,
                 }}
               >
-                <TonIcon size={28} />
+                {p?.giftIconKey ? (
+                  <GiftArtwork iconKey={p.giftIconKey} size={30} />
+                ) : (
+                  <TonIcon size={24} />
+                )}
                 <span className="pvp-sector-amt">{p ? p.amount.toFixed(2) : '0.00'}</span>
               </div>
             );
           })}
         </div>
 
-        {/* Center Countdown + Total Pool Overlay */}
+        {/* Center Hub Mask + Countdown + Total Pool Overlay */}
         <div className="pvp-radial-center">
           <div className={`pvp-timer-pill ${state?.phase === 'spinning' ? 'live' : ''}`}>
             {state?.phase === 'countdown'
@@ -135,20 +232,20 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
             <span>{(state?.totalPot ?? 0).toFixed(2)}</span>
           </div>
           <span className="small-label" style={{ fontSize: 10 }}>
-            Game #{state?.roundId}
+            Game #{state?.roundId} {participants.length < 2 ? '• 1 more to spin' : ''}
           </span>
         </div>
       </div>
 
-      {/* 1:1 Horizontal Colored-Top Player Chance Strip (turns into live roulette on spin) */}
-      <div className="pvp-strip-viewport">
+      {/* Horizontal Colored-Top Player Chance Strip (turns into live roulette on spin) */}
+      <div className="pvp-strip-viewport" ref={stripViewportRef}>
         {isSpinning && <div className="roulette-pointer" />}
         {isSpinning && state?.rouletteTape?.length ? (
           <div
             className="pvp-strip-track"
             style={{
               transform: `translateX(${tapeOffset}px)`,
-              transition: state.phase === 'spinning' ? 'transform 4.4s cubic-bezier(0.12, 0.85, 0.18, 1)' : 'none',
+              transition: state.phase === 'spinning' ? 'transform 4.5s cubic-bezier(0.12, 0.85, 0.18, 1)' : 'none',
             }}
           >
             {state.rouletteTape.map((slot, idx) => (
@@ -174,7 +271,7 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
                 style={{ borderTopColor: p.avatarColor }}
               >
                 <div className="pvp-player-av" style={{ background: p.avatarColor }}>
-                  {p.username[0]?.toUpperCase()}
+                  {p.isBot ? <Bot size={18} color="#fff" /> : p.username[0]?.toUpperCase()}
                 </div>
                 <span className="pvp-player-name">{p.username}</span>
                 <span className="pvp-player-pct">{p.chance}%</span>
@@ -192,7 +289,7 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
         </span>
       </div>
 
-      {/* 1:1 Bottom Control Dock matching Telegram Screenshot */}
+      {/* Bottom Control Dock */}
       <div className="panel col" style={{ gap: 10, background: '#14151e' }}>
         <div className="row" style={{ gap: 8 }}>
           <div className="mode-pill-switch">
@@ -269,16 +366,26 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
                   fontSize: 13,
                 }}
               >
-                {p.username[0]?.toUpperCase()}
+                {p.isBot ? <Bot size={16} color="#fff" /> : p.username[0]?.toUpperCase()}
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 13 }}>{p.username}</div>
+                <div className="row" style={{ gap: 6 }}>
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>{p.username}</span>
+                  {p.giftNames?.[0] && (
+                    <span className="pill-stat" style={{ fontSize: 10, padding: '1px 6px' }}>
+                      {p.giftNames[0]}
+                    </span>
+                  )}
+                </div>
                 <div className="row" style={{ gap: 4, fontSize: 11, color: '#38bdf8' }}>
                   <TonIcon size={11} /> {p.amount.toFixed(2)}
                 </div>
               </div>
             </div>
-            <span style={{ fontWeight: 900, fontSize: 14 }}>{p.chance}%</span>
+            <div className="row" style={{ gap: 8 }}>
+              {p.giftIconKey && <GiftArtwork iconKey={p.giftIconKey} size={24} />}
+              <span style={{ fontWeight: 900, fontSize: 14 }}>{p.chance}%</span>
+            </div>
           </div>
         ))}
       </div>
@@ -317,7 +424,7 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
           title="Add Gifts to PvP"
           items={inventory}
           selectedIds={selectedGiftIds}
-          relayerUsername={config?.giftRelayerUsername || 'giftbackpack'}
+          relayerUsername={config?.giftRelayerUsername || 'EpickV2'}
           onToggle={(id) =>
             setSelectedGiftIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
           }
