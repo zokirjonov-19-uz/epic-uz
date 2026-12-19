@@ -1,0 +1,363 @@
+import { db, initSchema, setSetting } from './database.js';
+import { config } from '../config.js';
+
+interface SeedGift {
+  id: string;
+  slug: string;
+  name: string;
+  skin: string;
+  price: number;
+  rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
+  bg_color: string;
+  icon_key: string;
+  is_balance_reward?: number;
+  balance_amount?: number;
+}
+
+interface SeedCase {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  badge: string;
+  accent_color: string;
+  icon_key: string;
+  sort_order: number;
+  rtp: number;
+}
+
+export const SEED_GIFTS: SeedGift[] = [
+  // Mythic / Legendary high-tier Telegram Gifts (exact names & prices observed from Epic Gift video)
+  { id: 'plush_pepe_gold', slug: 'plush-pepe', name: 'Plush Pepe', skin: 'Golden Frog', price: 5400.0, rarity: 'mythic', bg_color: '#2d1c40', icon_key: 'pepe' },
+  { id: 'resistance_dog_ice', slug: 'resistance-dog', name: 'Resistance Dog', skin: 'Ice Walker', price: 4861.28, rarity: 'mythic', bg_color: '#1b2b44', icon_key: 'resistance_dog' },
+  { id: 'mighty_arm_cyber', slug: 'mighty-arm', name: 'Mighty Arm', skin: 'Cybernetic', price: 3493.29, rarity: 'mythic', bg_color: '#182b3a', icon_key: 'mighty_arm' },
+  { id: 'precious_peach_swirl', slug: 'precious-peach', name: 'Precious Peach', skin: 'Swirl Frost', price: 1630.78, rarity: 'legendary', bg_color: '#342038', icon_key: 'peach' },
+  { id: 'perfume_bottle_blizz', slug: 'perfume-bottle', name: 'Perfume Bottle', skin: 'Blizzard', price: 1534.57, rarity: 'legendary', bg_color: '#1a2d45', icon_key: 'perfume' },
+  { id: 'loot_bag_frozen', slug: 'loot-bag', name: 'Loot Bag', skin: 'Frozen', price: 1220.49, rarity: 'legendary', bg_color: '#1e2c44', icon_key: 'loot_bag' },
+  { id: 'precious_peach_xmas', slug: 'precious-peach-xmas', name: 'Precious Peach', skin: 'Xmas Lights', price: 914.68, rarity: 'legendary', bg_color: '#2a2240', icon_key: 'peach' },
+  { id: 'gem_signet_night', slug: 'gem-signet', name: 'Gem Signet', skin: 'Night King', price: 777.78, rarity: 'legendary', bg_color: '#162742', icon_key: 'gem_signet' },
+  { id: 'durovs_cap_azure', slug: 'durovs-cap', name: "Durov's Cap", skin: 'Azure', price: 686.48, rarity: 'legendary', bg_color: '#162a48', icon_key: 'durovs_cap' },
+  { id: 'resistance_dog_ws', slug: 'resistance-dog-ws', name: 'Resistance Dog', skin: 'The Wallstreet', price: 636.87, rarity: 'legendary', bg_color: '#2b223b', icon_key: 'resistance_dog' },
+  { id: 'scared_cat_ice', slug: 'scared-cat', name: 'Scared Cat', skin: 'Blueberry', price: 579.87, rarity: 'epic', bg_color: '#1c2a42', icon_key: 'scared_cat' },
+  { id: 'heroic_helmet_frost', slug: 'heroic-helmet', name: 'Heroic Helmet', skin: 'Frost Knight', price: 480.29, rarity: 'epic', bg_color: '#202b3d', icon_key: 'helmet' },
+  { id: 'durovs_glasses', slug: 'durovs-glasses', name: "Durov's Glasses", skin: 'Crystal', price: 398.86, rarity: 'epic', bg_color: '#1d2d40', icon_key: 'glasses' },
+  { id: 'artisan_brick', slug: 'artisan-brick', name: 'Artisan Brick', skin: 'Ice Monument', price: 344.26, rarity: 'epic', bg_color: '#1a2f40', icon_key: 'brick' },
+  { id: 'genie_lamp', slug: 'genie-lamp', name: 'Genie Lamp', skin: 'Frost Genie', price: 312.93, rarity: 'epic', bg_color: '#183044', icon_key: 'lamp' },
+  { id: 'heart_locket', slug: 'heart-locket', name: 'Heart Locket', skin: 'Ruby Glow', price: 295.0, rarity: 'epic', bg_color: '#3d192b', icon_key: 'heart_locket' },
+  { id: 'mighty_arm_ice', slug: 'mighty-arm-ice', name: 'Mighty Arm', skin: 'Frostbite', price: 226.88, rarity: 'epic', bg_color: '#192a40', icon_key: 'mighty_arm' },
+  { id: 'astral_shard', slug: 'astral-shard', name: 'Astral Shard', skin: 'Nebula', price: 186.27, rarity: 'epic', bg_color: '#1c2b48', icon_key: 'astral_shard' },
+  { id: 'nail_bracelet', slug: 'nail-bracelet', name: 'Nail Bracelet', skin: 'Random', price: 178.49, rarity: 'epic', bg_color: '#352b16', icon_key: 'nail_bracelet' },
+  { id: 'mini_oscar', slug: 'mini-oscar', name: 'Mini Oscar', skin: 'Ice Trophy', price: 173.72, rarity: 'epic', bg_color: '#2e2718', icon_key: 'oscar' },
+  { id: 'kissed_frog', slug: 'kissed-frog', name: 'Kissed Frog', skin: 'Ice King', price: 145.6, rarity: 'rare', bg_color: '#183045', icon_key: 'frog' },
+  { id: 'vintage_cigar', slug: 'vintage-cigar', name: 'Vintage Cigar', skin: 'Silver Edition', price: 130.87, rarity: 'rare', bg_color: '#242b38', icon_key: 'cigar' },
+  { id: 'low_rider', slug: 'low-rider', name: 'Low Rider', skin: 'Cyber Blue', price: 122.99, rarity: 'rare', bg_color: '#1a2f42', icon_key: 'low_rider' },
+  { id: 'eternal_rose', slug: 'eternal-rose', name: 'Eternal Rose', skin: 'Frost Petal', price: 73.98, rarity: 'rare', bg_color: '#2f1c2e', icon_key: 'rose' },
+  { id: 'signet_ring_ice', slug: 'signet-ring-ice', name: 'Signet Ring', skin: 'Glacier', price: 71.99, rarity: 'rare', bg_color: '#192a44', icon_key: 'signet_ring' },
+  { id: 'banded_ring', slug: 'banded-ring', name: 'Banded Ring', skin: 'Random', price: 63.91, rarity: 'rare', bg_color: '#342a16', icon_key: 'banded_ring' },
+  { id: 'diamond_ring', slug: 'diamond-ring', name: 'Diamond Ring', skin: 'Random', price: 55.91, rarity: 'rare', bg_color: '#2a1c3c', icon_key: 'diamond_ring' },
+  { id: 'signet_ring', slug: 'signet-ring', name: 'Signet Ring', skin: 'Random', price: 53.99, rarity: 'rare', bg_color: '#322918', icon_key: 'signet_ring' },
+  { id: 'toy_bear', slug: 'toy-bear', name: 'Toy Bear', skin: 'Snowbear', price: 52.87, rarity: 'rare', bg_color: '#26293d', icon_key: 'toy_bear' },
+  { id: 'cupid_charm_ice', slug: 'cupid-charm-ice', name: 'Cupid Charm', skin: 'Frost Love', price: 50.76, rarity: 'rare', bg_color: '#1a2b44', icon_key: 'cupid' },
+  { id: 'electric_skull', slug: 'electric-skull', name: 'Electric Skull', skin: 'Cyber Volt', price: 47.88, rarity: 'rare', bg_color: '#1b273b', icon_key: 'skull' },
+  { id: 'crystal_ball_ice', slug: 'crystal-ball-ice', name: 'Crystal Ball', skin: 'Winter Mist', price: 45.28, rarity: 'rare', bg_color: '#1e2845', icon_key: 'crystal_ball' },
+  { id: 'record_player', slug: 'record-player', name: 'Record Player', skin: 'Iceberg', price: 44.83, rarity: 'rare', bg_color: '#1b2b42', icon_key: 'record_player' },
+  { id: 'jingle_bells', slug: 'jingle-bells', name: 'Jingle Bells', skin: 'Silver Bell', price: 44.28, rarity: 'rare', bg_color: '#2c2335', icon_key: 'bells' },
+  { id: 'top_hat', slug: 'top-hat', name: 'Top Hat', skin: 'Frost Gentleman', price: 41.93, rarity: 'rare', bg_color: '#1b2b42', icon_key: 'top_hat' },
+  { id: 'trapped_heart', slug: 'trapped-heart', name: 'Trapped Heart', skin: 'Ice Cage', price: 38.77, rarity: 'uncommon', bg_color: '#2a223a', icon_key: 'trapped_heart' },
+  { id: 'mad_pumpkin', slug: 'mad-pumpkin', name: 'Mad Pumpkin', skin: 'Frostbite', price: 37.98, rarity: 'uncommon', bg_color: '#1c283e', icon_key: 'pumpkin' },
+  { id: 'cupid_charm', slug: 'cupid-charm', name: 'Cupid Charm', skin: 'Random', price: 30.86, rarity: 'uncommon', bg_color: '#342919', icon_key: 'cupid' },
+  { id: 'bunny_muffin', slug: 'bunny-muffin', name: 'Bunny Muffin', skin: 'Choco Snow', price: 30.63, rarity: 'uncommon', bg_color: '#2c2230', icon_key: 'muffin' },
+  { id: 'crystal_ball', slug: 'crystal-ball', name: 'Crystal Ball', skin: 'Random', price: 23.49, rarity: 'uncommon', bg_color: '#281e3f', icon_key: 'crystal_ball' },
+  { id: 'ginger_cookie', slug: 'ginger-cookie', name: 'Ginger Cookie', skin: 'Gold Icing', price: 24.83, rarity: 'uncommon', bg_color: '#332518', icon_key: 'cookie' },
+  { id: 'skull_flower', slug: 'skull-flower', name: 'Skull Flower', skin: 'Violet Bloom', price: 24.41, rarity: 'uncommon', bg_color: '#2a1f3d', icon_key: 'skull_flower' },
+  { id: 'love_candle', slug: 'love-candle', name: 'Love Candle', skin: 'Random', price: 19.64, rarity: 'uncommon', bg_color: '#361c33', icon_key: 'candle' },
+  { id: 'light_sword', slug: 'light-sword', name: 'Light Sword', skin: 'Crystal Blade', price: 15.10, rarity: 'uncommon', bg_color: '#192d44', icon_key: 'sword' },
+  { id: 'jolly_chimp', slug: 'jolly-chimp', name: 'Jolly Chimp', skin: 'Arctic Ape', price: 15.04, rarity: 'uncommon', bg_color: '#1b2c40', icon_key: 'chimp' },
+  { id: 'witch_hat', slug: 'witch-hat', name: 'Witch Hat', skin: 'Emerald', price: 15.02, rarity: 'uncommon', bg_color: '#1c3329', icon_key: 'witch_hat' },
+  { id: 'santa_hat', slug: 'santa-hat', name: 'Santa Hat', skin: 'Ice Cap', price: 14.90, rarity: 'uncommon', bg_color: '#1a2f44', icon_key: 'santa_hat' },
+  { id: 'fine_pen', slug: 'fine-pen', name: 'Fine Pen', skin: 'Random', price: 14.72, rarity: 'uncommon', bg_color: '#2a241b', icon_key: 'pen' },
+  { id: 'winter_wreath', slug: 'winter-wreath', name: 'Winter Wreath', skin: 'Festive', price: 14.55, rarity: 'uncommon', bg_color: '#242e28', icon_key: 'wreath' },
+  { id: 'snoop_dogg', slug: 'snoop-dogg', name: 'Snoop Dogg', skin: 'Random', price: 13.83, rarity: 'uncommon', bg_color: '#33221d', icon_key: 'snoop' },
+  { id: 'spring_basket', slug: 'spring-basket', name: 'Spring Basket', skin: 'Random', price: 12.27, rarity: 'uncommon', bg_color: '#222f2b', icon_key: 'basket' },
+  { id: 'timeless_book', slug: 'timeless-book', name: 'Timeless Book', skin: 'Azure Tome', price: 11.97, rarity: 'uncommon', bg_color: '#1b2844', icon_key: 'book' },
+  { id: 'homemade_cake', slug: 'homemade-cake', name: 'Homemade Cake', skin: 'Blueberry', price: 11.50, rarity: 'uncommon', bg_color: '#242d36', icon_key: 'cake' },
+  { id: 'pretty_posy', slug: 'pretty-posy', name: 'Pretty Posy', skin: 'Random', price: 10.34, rarity: 'uncommon', bg_color: '#292c1e', icon_key: 'posy' },
+  { id: 'mousse_cake', slug: 'mousse-cake', name: 'Mousse Cake', skin: 'Random', price: 9.59, rarity: 'common', bg_color: '#301d24', icon_key: 'cake' },
+  { id: 'stellar_rocket', slug: 'stellar-rocket', name: 'Stellar Rocket', skin: 'Random', price: 9.17, rarity: 'common', bg_color: '#1e253e', icon_key: 'rocket' },
+  { id: 'jack_in_box', slug: 'jack-in-box', name: 'Jack-in-the-Box', skin: 'Random', price: 9.04, rarity: 'common', bg_color: '#301f33', icon_key: 'jack_box' },
+  { id: 'snake_box', slug: 'snake-box', name: 'Snake Box', skin: 'Winter Gift', price: 8.77, rarity: 'common', bg_color: '#2d2028', icon_key: 'snake_box' },
+  { id: 'lunar_snake', slug: 'lunar-snake', name: 'Lunar Snake', skin: 'Frost Coil', price: 8.66, rarity: 'common', bg_color: '#1c2d42', icon_key: 'snake' },
+  { id: 'xmas_stocking', slug: 'xmas-stocking', name: 'Xmas Stocking', skin: 'Ice Ribbon', price: 8.49, rarity: 'common', bg_color: '#2f2024', icon_key: 'stocking' },
+  { id: 'fresh_socks', slug: 'fresh-socks', name: 'Fresh Socks', skin: 'Random', price: 5.82, rarity: 'common', bg_color: '#1e2538', icon_key: 'socks' },
+  { id: 'money_pot', slug: 'money-pot', name: 'Money Pot', skin: 'Random', price: 4.99, rarity: 'common', bg_color: '#1d3024', icon_key: 'money_pot' },
+  { id: 'mood_pack', slug: 'mood-pack', name: 'Mood Pack', skin: 'Random', price: 0.97, rarity: 'common', bg_color: '#2e2518', icon_key: 'mood_pack' },
+  { id: 'victory_medal', slug: 'victory-medal', name: 'Victory Medal', skin: 'Random', price: 0.90, rarity: 'common', bg_color: '#322b18', icon_key: 'medal' },
+  { id: 'happy_brownie', slug: 'happy-brownie', name: 'Happy Brownie', skin: 'Random', price: 0.81, rarity: 'common', bg_color: '#302218', icon_key: 'brownie' },
+  { id: 'ice_cream', slug: 'ice-cream', name: 'Ice Cream', skin: 'Random', price: 0.49, rarity: 'common', bg_color: '#2e221b', icon_key: 'ice_cream' },
+  { id: 'vice_cream', slug: 'vice-cream', name: 'Vice Cream', skin: 'Random', price: 0.49, rarity: 'common', bg_color: '#282520', icon_key: 'vice_cream' },
+  { id: 'whip_cupcake', slug: 'whip-cupcake', name: 'Whip Cupcake', skin: 'Random', price: 0.48, rarity: 'common', bg_color: '#331e2c', icon_key: 'cupcake' },
+  { id: 'instant_ramen', slug: 'instant-ramen', name: 'Instant Ramen', skin: 'Random', price: 0.47, rarity: 'common', bg_color: '#322419', icon_key: 'ramen' },
+  { id: 'chill_flame', slug: 'chill-flame', name: 'Chill Flame', skin: 'Random', price: 0.47, rarity: 'common', bg_color: '#18302c', icon_key: 'flame' },
+
+  // Balance rewards (exact from Free24 & paid boxes in video)
+  { id: 'bal_01', slug: 'bal-01', name: '0.1 TON Balance', skin: 'Balance', price: 0.1, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.1 },
+  { id: 'bal_005', slug: 'bal-005', name: '0.05 TON Balance', skin: 'Balance', price: 0.05, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.05 },
+  { id: 'bal_001', slug: 'bal-001', name: '0.01 TON Balance', skin: 'Balance', price: 0.01, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.01 },
+  { id: 'bal_0005', slug: 'bal-0005', name: '0.005 TON Balance', skin: 'Balance', price: 0.005, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.005 },
+  { id: 'bal_0002', slug: 'bal-0002', name: '0.002 TON Balance', skin: 'Balance', price: 0.002, rarity: 'common', bg_color: '#142b3c', icon_key: 'ton_balance', is_balance_reward: 1, balance_amount: 0.002 },
+];
+
+export const SEED_CASES: SeedCase[] = [
+  // Exact 28 boxes seen on the Home page in epic_small.mp4!
+  { id: 'free24', slug: 'free24', name: 'Free 24h', price: 0, badge: 'FREE24', accent_color: '#f59e0b', icon_key: 'free24', sort_order: 1, rtp: 100 },
+  { id: 'free', slug: 'free', name: 'Free', price: 0, badge: 'FREE', accent_color: '#a855f7', icon_key: 'free', sort_order: 2, rtp: 100 },
+  { id: 'farm', slug: 'farm', name: 'Farm', price: 0.1, badge: 'FARM', accent_color: '#22c55e', icon_key: 'farm', sort_order: 3, rtp: 92 },
+  { id: 'winter', slug: 'winter', name: 'Winter', price: 3.5, badge: 'LIMITED', accent_color: '#38bdf8', icon_key: 'winter', sort_order: 4, rtp: 92 },
+  { id: 'hell', slug: 'hell', name: 'Hell', price: 10, badge: 'NEW', accent_color: '#ef4444', icon_key: 'hell', sort_order: 5, rtp: 93 },
+  { id: 'heaven', slug: 'heaven', name: 'Heaven', price: 10, badge: 'NEW', accent_color: '#60a5fa', icon_key: 'heaven', sort_order: 6, rtp: 93 },
+  { id: 'movie', slug: 'movie', name: 'Movie', price: 4, badge: '', accent_color: '#f59e0b', icon_key: 'movie', sort_order: 7, rtp: 92 },
+  { id: 'telegram', slug: 'telegram', name: 'Telegram', price: 5, badge: '', accent_color: '#3b82f6', icon_key: 'telegram', sort_order: 8, rtp: 92 },
+  { id: 'space', slug: 'space', name: 'Space', price: 6, badge: '', accent_color: '#8b5cf6', icon_key: 'space', sort_order: 9, rtp: 92 },
+  { id: 'adult18', slug: '18-plus', name: '18+', price: 7, badge: '', accent_color: '#ec4899', icon_key: 'adult18', sort_order: 10, rtp: 92 },
+  { id: 'money', slug: 'money', name: 'Money', price: 8, badge: '', accent_color: '#10b981', icon_key: 'money', sort_order: 11, rtp: 92 },
+  { id: 'pepe', slug: 'pepe', name: 'Pepe', price: 10, badge: '', accent_color: '#4ade80', icon_key: 'pepe', sort_order: 12, rtp: 93 },
+  { id: 'black', slug: 'black', name: 'Black', price: 20, badge: '', accent_color: '#6366f1', icon_key: 'black', sort_order: 13, rtp: 93 },
+  { id: 'onyx_black', slug: 'onyx-black', name: 'Onyx Black', price: 5, badge: '', accent_color: '#94a3b8', icon_key: 'onyx_black', sort_order: 14, rtp: 92 },
+  { id: 'arm', slug: 'arm', name: 'Arm', price: 2, badge: '', accent_color: '#8b5cf6', icon_key: 'arm', sort_order: 15, rtp: 92 },
+  { id: 'heart', slug: 'heart', name: 'Heart', price: 3, badge: '', accent_color: '#f43f5e', icon_key: 'heart', sort_order: 16, rtp: 92 },
+  { id: 'oscar', slug: 'oscar', name: 'Oscar', price: 4, badge: '', accent_color: '#eab308', icon_key: 'oscar', sort_order: 17, rtp: 92 },
+  { id: 'fortune', slug: 'fortune', name: 'Fortune', price: 4, badge: '', accent_color: '#f97316', icon_key: 'fortune', sort_order: 18, rtp: 92 },
+  { id: 'ring', slug: 'ring', name: 'Ring', price: 8, badge: '', accent_color: '#38bdf8', icon_key: 'ring', sort_order: 19, rtp: 93 },
+  { id: 'gem', slug: 'gem', name: 'Gem', price: 5, badge: '', accent_color: '#06b6d4', icon_key: 'gem', sort_order: 20, rtp: 92 },
+  { id: 'magic', slug: 'magic', name: 'Magic', price: 10, badge: '', accent_color: '#c084fc', icon_key: 'magic', sort_order: 21, rtp: 93 },
+  { id: 'peach', slug: 'peach', name: 'Peach', price: 15, badge: '', accent_color: '#fb7185', icon_key: 'peach', sort_order: 22, rtp: 93 },
+  { id: 'snoop', slug: 'snoop', name: 'Snoop', price: 15.15, badge: '', accent_color: '#84cc16', icon_key: 'snoop', sort_order: 23, rtp: 93 },
+  { id: 'kitty', slug: 'kitty', name: 'Kitty', price: 20, badge: '', accent_color: '#f59e0b', icon_key: 'kitty', sort_order: 24, rtp: 93 },
+  { id: 'cap', slug: 'cap', name: 'Cap', price: 25, badge: '', accent_color: '#6366f1', icon_key: 'cap', sort_order: 25, rtp: 94 },
+  { id: 'epic', slug: 'epic', name: 'Epic', price: 50, badge: '', accent_color: '#22c55e', icon_key: 'epic', sort_order: 26, rtp: 94 },
+  { id: 'vip', slug: 'vip', name: 'VIP', price: 80, badge: '', accent_color: '#eab308', icon_key: 'vip', sort_order: 27, rtp: 95 },
+  { id: 'elite', slug: 'elite', name: 'Elite', price: 125, badge: '', accent_color: '#a855f7', icon_key: 'elite', sort_order: 28, rtp: 95 },
+];
+
+function buildCaseItems(caseDef: SeedCase): Array<{ gift_id: string; weight: number }> {
+  if (caseDef.id === 'free24' || caseDef.id === 'free') {
+    return [
+      { gift_id: 'nail_bracelet', weight: 0.05 },
+      { gift_id: 'banded_ring', weight: 0.12 },
+      { gift_id: 'diamond_ring', weight: 0.15 },
+      { gift_id: 'signet_ring', weight: 0.18 },
+      { gift_id: 'cupid_charm', weight: 0.35 },
+      { gift_id: 'crystal_ball', weight: 0.45 },
+      { gift_id: 'love_candle', weight: 0.6 },
+      { gift_id: 'fine_pen', weight: 0.8 },
+      { gift_id: 'snoop_dogg', weight: 0.9 },
+      { gift_id: 'spring_basket', weight: 1.0 },
+      { gift_id: 'pretty_posy', weight: 1.2 },
+      { gift_id: 'mousse_cake', weight: 1.4 },
+      { gift_id: 'stellar_rocket', weight: 1.6 },
+      { gift_id: 'jack_in_box', weight: 1.8 },
+      { gift_id: 'fresh_socks', weight: 2.5 },
+      { gift_id: 'money_pot', weight: 3.0 },
+      { gift_id: 'mood_pack', weight: 5.0 },
+      { gift_id: 'victory_medal', weight: 5.5 },
+      { gift_id: 'happy_brownie', weight: 6.0 },
+      { gift_id: 'ice_cream', weight: 8.0 },
+      { gift_id: 'vice_cream', weight: 8.0 },
+      { gift_id: 'whip_cupcake', weight: 8.5 },
+      { gift_id: 'instant_ramen', weight: 9.0 },
+      { gift_id: 'chill_flame', weight: 9.5 },
+      { gift_id: 'bal_005', weight: 18 },
+      { gift_id: 'bal_001', weight: 35 },
+      { gift_id: 'bal_0005', weight: 55 },
+      { gift_id: 'bal_0002', weight: 90 },
+    ];
+  }
+
+  if (caseDef.id === 'winter') {
+    return [
+      { gift_id: 'resistance_dog_ice', weight: 0.03 },
+      { gift_id: 'mighty_arm_cyber', weight: 0.05 },
+      { gift_id: 'precious_peach_swirl', weight: 0.1 },
+      { gift_id: 'perfume_bottle_blizz', weight: 0.12 },
+      { gift_id: 'loot_bag_frozen', weight: 0.16 },
+      { gift_id: 'gem_signet_night', weight: 0.25 },
+      { gift_id: 'durovs_cap_azure', weight: 0.3 },
+      { gift_id: 'scared_cat_ice', weight: 0.35 },
+      { gift_id: 'heroic_helmet_frost', weight: 0.45 },
+      { gift_id: 'durovs_glasses', weight: 0.55 },
+      { gift_id: 'artisan_brick', weight: 0.65 },
+      { gift_id: 'genie_lamp', weight: 0.75 },
+      { gift_id: 'astral_shard', weight: 1.2 },
+      { gift_id: 'mini_oscar', weight: 1.4 },
+      { gift_id: 'kissed_frog', weight: 1.7 },
+      { gift_id: 'low_rider', weight: 2.0 },
+      { gift_id: 'eternal_rose', weight: 3.5 },
+      { gift_id: 'signet_ring_ice', weight: 3.8 },
+      { gift_id: 'toy_bear', weight: 4.5 },
+      { gift_id: 'cupid_charm_ice', weight: 5.0 },
+      { gift_id: 'crystal_ball_ice', weight: 5.5 },
+      { gift_id: 'jingle_bells', weight: 6.0 },
+      { gift_id: 'top_hat', weight: 6.5 },
+      { gift_id: 'light_sword', weight: 14 },
+      { gift_id: 'jolly_chimp', weight: 15 },
+      { gift_id: 'santa_hat', weight: 16 },
+      { gift_id: 'winter_wreath', weight: 17 },
+      { gift_id: 'snake_box', weight: 24 },
+      { gift_id: 'lunar_snake', weight: 26 },
+      { gift_id: 'xmas_stocking', weight: 28 },
+      { gift_id: 'money_pot', weight: 35 },
+      { gift_id: 'mood_pack', weight: 55 },
+      { gift_id: 'bal_01', weight: 70 },
+    ];
+  }
+
+  // Price-calibrated pools for all other 25 boxes so RTP is realistic and every box has rich variety
+  const p = Math.max(0.1, caseDef.price);
+  const eligible = SEED_GIFTS.filter((g) => {
+    if (g.is_balance_reward) return p <= 5 && g.price <= p;
+    return g.price >= p * 0.12 && g.price <= p * 85;
+  });
+
+  // Ensure at least 14 items per box
+  const pool =
+    eligible.length >= 12
+      ? eligible.slice(0, 22)
+      : [...SEED_GIFTS.filter((g) => !g.is_balance_reward).slice(-16), ...SEED_GIFTS.slice(0, 4)];
+
+  return pool.map((g) => {
+    const ratio = g.price / p;
+    let weight = 10;
+    if (ratio >= 20) weight = 0.08;
+    else if (ratio >= 10) weight = 0.25;
+    else if (ratio >= 5) weight = 0.7;
+    else if (ratio >= 2.5) weight = 2.2;
+    else if (ratio >= 1.2) weight = 7.5;
+    else if (ratio >= 0.7) weight = 18;
+    else if (ratio >= 0.35) weight = 36;
+    else weight = 52;
+    return { gift_id: g.id, weight };
+  });
+}
+
+export function seedDatabase(): void {
+  initSchema();
+
+  const existingGifts = (db.prepare('SELECT COUNT(*) as c FROM gifts').get() as { c: number }).c;
+  if (existingGifts === 0) {
+    const insertGift = db.prepare(`
+      INSERT OR REPLACE INTO gifts (id, slug, name, skin, price, rarity, bg_color, icon_key, is_balance_reward, balance_amount)
+      VALUES (@id, @slug, @name, @skin, @price, @rarity, @bg_color, @icon_key, @is_balance_reward, @balance_amount)
+    `);
+    const tx = db.transaction(() => {
+      for (const g of SEED_GIFTS) {
+        insertGift.run({
+          ...g,
+          is_balance_reward: g.is_balance_reward || 0,
+          balance_amount: g.balance_amount || 0,
+        });
+      }
+    });
+    tx();
+  }
+
+  const existingCases = (db.prepare('SELECT COUNT(*) as c FROM cases').get() as { c: number }).c;
+  if (existingCases === 0) {
+    const insertCase = db.prepare(`
+      INSERT OR REPLACE INTO cases (id, slug, name, price, badge, accent_color, icon_key, sort_order, rtp, enabled)
+      VALUES (@id, @slug, @name, @price, @badge, @accent_color, @icon_key, @sort_order, @rtp, 1)
+    `);
+    const insertCaseItem = db.prepare(`
+      INSERT INTO case_items (case_id, gift_id, weight) VALUES (?, ?, ?)
+    `);
+    const tx = db.transaction(() => {
+      for (const c of SEED_CASES) {
+        insertCase.run(c);
+        for (const item of buildCaseItems(c)) {
+          insertCaseItem.run(c.id, item.gift_id, item.weight);
+        }
+      }
+    });
+    tx();
+  }
+
+  // Seed default tasks
+  const existingTasks = (db.prepare('SELECT COUNT(*) as c FROM tasks').get() as { c: number }).c;
+  if (existingTasks === 0) {
+    const insertTask = db.prepare(`
+      INSERT OR REPLACE INTO tasks (id, title, description, task_type, target_url, target_count, reward_ton, reward_points, active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `);
+    insertTask.run('join_channel', 'Join Official Channel', `Subscribe to @${config.channelUsername} for giveaways & promo codes`, 'channel', `https://t.me/${config.channelUsername}`, 1, 0.05, 500);
+    insertTask.run('invite_1', 'Invite 1 Friend', 'Share your referral link and get a friend to join', 'invite', '', 1, 0.1, 1000);
+    insertTask.run('invite_5', 'Invite 5 Friends', 'Build your squad and earn 10% of their deposits', 'invite', '', 5, 0.5, 5000);
+    insertTask.run('open_3_cases', 'Open 3 Gift Boxes', 'Unbox any 3 cases on the Home page', 'open_cases', '', 3, 0.15, 1500);
+    insertTask.run('play_5_games', 'Play 5 Hub Games', 'Try Rocket, Mines, Plinko, Dice, Race, or Spins', 'play_games', '', 5, 0.2, 2000);
+  }
+
+  // Seed sample promocodes
+  const existingPromos = (db.prepare('SELECT COUNT(*) as c FROM promocodes').get() as { c: number }).c;
+  if (existingPromos === 0) {
+    const now = Date.now();
+    db.prepare(`
+      INSERT OR IGNORE INTO promocodes (code, reward_type, reward_value, max_uses, used_count, active, created_at)
+      VALUES (?, ?, ?, ?, 0, 1, ?)
+    `).run('EPIC2026', 'balance', '1.0', 500, now);
+    db.prepare(`
+      INSERT OR IGNORE INTO promocodes (code, reward_type, reward_value, max_uses, used_count, active, created_at)
+      VALUES (?, ?, ?, ?, 0, 1, ?)
+    `).run('FREEBOX', 'free_box', '1', 1000, now);
+  }
+
+  // Seed default leaderboard players so Leaderboard & PvP Leaderboard look alive from launch
+  const existingUsers = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
+  if (existingUsers === 0) {
+    const now = Date.now();
+    const seedPlayers = [
+      { tg: '900001', u: 'kh***yk', fn: 'Khaled', pts: 221840, pvp: 185400, bal: 420.5 },
+      { tg: '900002', u: 'Royal Gazelle', fn: 'Royal Gazelle', pts: 99180, pvp: 156000, bal: 215.2 },
+      { tg: '900003', u: 'ch***og', fn: 'Chog', pts: 94180, pvp: 132000, bal: 189.0 },
+      { tg: '900004', u: 'Zebrijwon19', fn: 'Zebrijwon19', pts: 88400, pvp: 128000, bal: 144.3 },
+      { tg: '900005', u: 'Raven_VIP', fn: 'Raven', pts: 76200, pvp: 121000, bal: 98.4 },
+      { tg: '900006', u: 'elasti', fn: 'Elasti', pts: 71800, pvp: 117000, bal: 88.2 },
+      { tg: '900007', u: 'venobo3', fn: 'Venobo', pts: 66900, pvp: 109000, bal: 75.0 },
+      { tg: '900008', u: 'Misty Diamond', fn: 'Misty', pts: 58400, pvp: 92000, bal: 62.5 },
+      { tg: '900009', u: 'Icy Tempest', fn: 'Tempest', pts: 52100, pvp: 84000, bal: 54.0 },
+      { tg: '900010', u: 'kyugsu', fn: 'Kyugsu', pts: 47200, pvp: 71900, bal: 41.8 },
+    ];
+    const insertUser = db.prepare(`
+      INSERT INTO users (telegram_id, username, first_name, balance, points, pvp_points, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const p of seedPlayers) {
+      insertUser.run(p.tg, p.u, p.fn, p.bal, p.pts, p.pvp, now - 86400000 * 10);
+    }
+
+    // Seed initial live drops
+    const insertDrop = db.prepare(`
+      INSERT INTO live_drops (user_id, username, gift_id, case_id, source, price, created_at)
+      VALUES (?, ?, ?, ?, 'case', ?, ?)
+    `);
+    const sampleDrops = [
+      ['elasti', 'nail_bracelet', 'vip', 178.49],
+      ['Raven_VIP', 'banded_ring', 'ring', 63.91],
+      ['kyugsu', 'astral_shard', 'winter', 186.27],
+      ['venobo3', 'jolly_chimp', 'winter', 15.04],
+      ['Misty', 'diamond_ring', 'free24', 55.91],
+      ['Zebrijwon19', 'stellar_rocket', 'space', 9.17],
+      ['Chog', 'scared_cat_ice', 'kitty', 579.87],
+      ['Khaled', 'cupid_charm', 'heart', 30.86],
+      ['Tempest', 'light_sword', 'winter', 15.10],
+      ['elasti', 'mousse_cake', 'farm', 9.59],
+    ] as const;
+    sampleDrops.forEach((d, idx) => {
+      insertDrop.run(null, d[0], d[1], d[2], d[3], now - idx * 120000);
+    });
+  }
+
+  // Default global settings
+  setSetting('referral_commission_pct', '10');
+  setSetting('sell_back_pct', '95');
+  setSetting('leaderboard_ends_at', String(Date.now() + 1000 * 60 * 60 * 24 * 6 + 1000 * 60 * 60 * 2));
+  setSetting('pvp_leaderboard_ends_at', String(Date.now() + 1000 * 60 * 60 * 24 * 5 + 1000 * 60 * 60 * 2));
+  setSetting('maintenance_mode', 'false');
+}
