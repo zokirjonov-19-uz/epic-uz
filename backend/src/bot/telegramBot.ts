@@ -54,10 +54,11 @@ export function startTelegramBot(): void {
       payload
     );
 
-    const kb = new InlineKeyboard()
-      .webApp('Open Epic Gift', config.publicAppUrl)
-      .row()
-      .url('Official Channel', `https://t.me/${config.channelUsername}`)
+    const kb = new InlineKeyboard();
+    if (config.publicAppUrl.startsWith('https://')) {
+      kb.webApp('Open Epic Gift', config.publicAppUrl).row();
+    }
+    kb.url('Official Channel', `https://t.me/${config.channelUsername}`)
       .url('Deposit Gifts', `https://t.me/${config.giftRelayerUsername}`)
       .row()
       .url('Support', `https://t.me/${config.supportUsername}`);
