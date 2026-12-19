@@ -13,6 +13,7 @@ dist/
 backend/.env
 userbot/.env
 userbot/*.session*
+userbot/.auth_state.json
 backend/data/*.db*
 
 # OS & logs
