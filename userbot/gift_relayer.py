@@ -35,7 +35,18 @@ TG_API_HASH = os.getenv("TG_API_HASH", "")
 TG_SESSION_NAME = os.getenv("TG_SESSION_NAME", "epickv2_relayer")
 TG_SESSION_STRING = os.getenv("TG_SESSION_STRING", "").strip()
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:4000").rstrip("/")
-USERBOT_API_SECRET = os.getenv("USERBOT_API_SECRET", "")
+def _resolve_userbot_secret() -> str:
+    env_val = os.getenv("USERBOT_API_SECRET", "").strip()
+    if env_val:
+        return env_val
+    try:
+        with open("/tmp/.userbot_secret", "r", encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
+USERBOT_API_SECRET = _resolve_userbot_secret()
 POLL_INTERVAL = int(os.getenv("POLL_INTERVAL_SECONDS", "5"))
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() == "true"
 

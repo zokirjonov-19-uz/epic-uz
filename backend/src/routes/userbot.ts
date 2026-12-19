@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config.js';
@@ -7,9 +8,27 @@ import { notifyUserViaBot } from '../bot/telegramBot.js';
 
 export const userbotRouter = Router();
 
+function getExpectedSecret(): string {
+  const envSecret = (config.userbotApiSecret || '').trim();
+  if (envSecret && envSecret !== 'change-this-to-a-strong-random-secret') {
+    return envSecret;
+  }
+  try {
+    if (fs.existsSync('/tmp/.userbot_secret')) {
+      const fileSecret = fs.readFileSync('/tmp/.userbot_secret', 'utf8').trim();
+      if (fileSecret) return fileSecret;
+    }
+  } catch {
+    // ignore
+  }
+  return envSecret;
+}
+
 function verifyUserbotSecret(req: Request, res: Response, next: NextFunction): void {
-  const secret = req.headers['x-userbot-secret'];
-  if (!secret || secret !== config.userbotApiSecret) {
+  const raw = req.headers['x-userbot-secret'];
+  const secret = (Array.isArray(raw) ? raw[0] : raw || '').trim();
+  const expected = getExpectedSecret();
+  if (!secret || secret !== expected) {
     res.status(401).json({ error: 'Invalid userbot secret' });
     return;
   }

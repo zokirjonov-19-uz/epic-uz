@@ -8,6 +8,8 @@ export DRY_RUN="${DRY_RUN:-false}"
 if [[ -z "${USERBOT_API_SECRET:-}" ]]; then
   export USERBOT_API_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
+printf '%s' "${USERBOT_API_SECRET}" > /tmp/.userbot_secret
+chmod 600 /tmp/.userbot_secret
 
 # Prefer Render Persistent Disk (/var/data) for the Telethon session file when available
 if [[ -z "${TG_SESSION_NAME:-}" ]]; then
