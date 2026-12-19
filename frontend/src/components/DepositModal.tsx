@@ -227,13 +227,44 @@ export function DepositModal({ config, onClose, onBalanceUpdate, onToast }: Depo
         body: JSON.stringify({ amount: num, note: uzsNote.trim() }),
       });
       setUzsIntent(intent);
-      onToast('So‘rov adminga yuborildi! Tasdiqlangach balans qo‘shiladi.', 'success');
+      onToast(`Aynan ${intent.uzsAmount.toLocaleString('en-US')} so‘m o‘tkazing!`, 'info');
     } catch (err: any) {
       onToast(err.message, 'error');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleCheckUzsStatus = async (silent = false) => {
+    if (!uzsIntent) return;
+    if (!silent) setLoading(true);
+    try {
+      const res = await apiRequest(`/deposit/${uzsIntent.id}/status`);
+      if (res.confirmed) {
+        playWin();
+        onBalanceUpdate(res.balance);
+        onToast(`+${uzsIntent.tonAmount} TON balansingizga qo‘shildi!`, 'success');
+        onClose();
+      } else if (res.status === 'rejected') {
+        onToast('Depozit so‘rovi rad etildi', 'error');
+        setUzsIntent(null);
+      } else if (!silent) {
+        onToast('To‘lov hali kutilmoqda. O‘tkazma qilgach 5–10 soniya kuting.', 'info');
+      }
+    } catch (err: any) {
+      if (!silent) onToast(err.message, 'error');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!uzsIntent) return;
+    const timer = window.setInterval(() => {
+      void handleCheckUzsStatus(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [uzsIntent?.id]);
 
   const handleVerifyOnChain = async () => {
     if (!tonIntent) return;
@@ -716,19 +747,41 @@ export function DepositModal({ config, onClose, onBalanceUpdate, onToast }: Depo
                   <CreditCard size={16} />
                   <span>
                     {loading
-                      ? 'Yuborilmoqda...'
-                      : `To‘lov qildim (${previewUzs.toLocaleString('en-US')} so‘m)`}
+                      ? 'Hisob yaratilmoqda...'
+                      : `Aniq summani olish (~${previewUzs.toLocaleString('en-US')} so‘m)`}
                   </span>
                 </button>
               </>
             ) : (
-              <div className="panel col" style={{ gap: 8, background: 'rgba(34, 197, 94, 0.1)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
-                <div className="row" style={{ gap: 6, color: '#4ade80', fontWeight: 900 }}>
-                  <CheckCircle2 size={18} /> So‘rov qabul qilindi ({uzsIntent.code})
+              <div className="panel col" style={{ gap: 10, background: 'rgba(34, 197, 94, 0.1)', borderColor: 'rgba(34, 197, 94, 0.4)' }}>
+                <div className="row-between">
+                  <div className="row" style={{ gap: 6, color: '#4ade80', fontWeight: 900, fontSize: 13 }}>
+                    <CheckCircle2 size={17} /> Buyurtma: {uzsIntent.code}
+                  </div>
+                  <span className="pill-stat" style={{ fontSize: 11, color: '#38bdf8' }}>
+                    +{uzsIntent.tonAmount} TON
+                  </span>
                 </div>
-                <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
-                  <b>{uzsIntent.uzsAmount.toLocaleString('en-US')} so‘m</b> ({uzsIntent.tonAmount} TON) uchun so‘rov adminga yuborildi. Tekshirilgach balansingiz avtomatik to‘ldiriladi va bot xabar beradi.
+
+                <div>
+                  <div className="small-label">Aynan shu aniq summani o‘tkazing:</div>
+                  <div className="row-between" style={{ marginTop: 4, background: '#0c0d14', padding: '10px 12px', borderRadius: 10 }}>
+                    <code style={{ fontSize: 16, fontWeight: 900, color: '#fde047' }}>
+                      {uzsIntent.uzsAmount.toLocaleString('en-US')} so‘m
+                    </code>
+                    <button onClick={() => copyText(String(uzsIntent.uzsAmount), 'Aniq summa')}>
+                      <Copy size={15} />
+                    </button>
+                  </div>
                 </div>
+
+                <div className="muted" style={{ fontSize: 11, lineHeight: 1.45 }}>
+                  Yuqoridagi kartaga aynan <b>{uzsIntent.uzsAmount.toLocaleString('en-US')} so‘m</b> o‘tkazing — <b>CardXabar</b> orqali to‘lov tushishi bilan balansingiz <b>avtomatik</b> to‘ldiriladi!
+                </div>
+
+                <button className="btn-primary btn-green" onClick={() => handleCheckUzsStatus(false)} disabled={loading}>
+                  <CheckCircle2 size={16} /> {loading ? 'Tekshirilmoqda...' : 'To‘lovni tekshirish'}
+                </button>
               </div>
             )}
           </div>

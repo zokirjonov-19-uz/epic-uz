@@ -18,7 +18,8 @@ import {
   createCryptoBotInvoice,
   refreshLivePaymentRates,
 } from '../services/paymentRatesService.js';
-import { createTelegramStarsInvoice, notifyUserViaBot } from '../bot/telegramBot.js';
+import { allocateUniqueUzsAmount } from '../services/cardXabarService.js';
+import { createTelegramStarsInvoice, notifyAdminUzsDeposit, notifyUserViaBot } from '../bot/telegramBot.js';
 
 export const apiRouter = Router();
 
@@ -384,7 +385,8 @@ apiRouter.post('/deposit/uzs-intent', async (req: AuthedRequest, res) => {
     return;
   }
 
-  const uzsAmount = Math.round(tonAmount * rates.effectiveTonUzs);
+  const baseUzs = Math.round(tonAmount * rates.effectiveTonUzs);
+  const uzsAmount = allocateUniqueUzsAmount(baseUzs);
   const id = uuidv4();
   const code = `UZS-${Math.floor(1000 + Math.random() * 9000)}`;
   const metaText = `${uzsAmount.toLocaleString('en-US')} UZS${note ? ` | ${note}` : ''}`;
@@ -395,17 +397,19 @@ apiRouter.post('/deposit/uzs-intent', async (req: AuthedRequest, res) => {
   `).run(id, req.user!.id, tonAmount, code, metaText, Date.now());
 
   const user = getUserById(req.user!.id)!;
-  // Notify all admins immediately via Telegram Bot
+  // Notify all admins immediately via Telegram Bot with 1-tap Approve / Reject buttons
   for (const adminTgId of config.adminTelegramIds) {
-    notifyUserViaBot(
+    notifyAdminUzsDeposit(
       adminTgId,
+      id,
+      tonAmount,
       `💳 <b>Yangi So‘m (UZS) depozit so‘rovi!</b>\n` +
         `👤 User: @${user.username} (#${user.telegram_id})\n` +
         `💎 Miqdor: <b>${tonAmount} TON</b>\n` +
-        `💵 Summa: <b>${uzsAmount.toLocaleString('en-US')} so‘m</b>\n` +
+        `💵 Aniq summa: <b>${uzsAmount.toLocaleString('en-US')} so‘m</b>\n` +
         `🔖 Kod: <code>${code}</code>\n` +
         (note ? `📝 Izoh: ${note}\n` : '') +
-        `\nAdmin Panel → <b>Deposits</b> bo‘limidan tasdiqlang.`
+        `\n<i>@CardXabarBot xabarini shu chatga forward qilsangiz yoki pastdagi tugmani bossangiz darhol tasdiqlanadi.</i>`
     );
   }
 
@@ -419,6 +423,25 @@ apiRouter.post('/deposit/uzs-intent', async (req: AuthedRequest, res) => {
       cardNumber: rates.uzsCardNumber,
       cardHolder: rates.uzsCardHolder,
     },
+  });
+});
+
+// GET /api/deposit/:id/status (allows frontend to check auto-confirmed UZS / Stars / CryptoBot deposits)
+apiRouter.get('/deposit/:id/status', (req: AuthedRequest, res) => {
+  const dep = db
+    .prepare('SELECT id, amount, currency, status, memo FROM deposits WHERE id = ? AND user_id = ?')
+    .get(String(req.params.id), req.user!.id) as any;
+  if (!dep) {
+    res.status(404).json({ error: 'Deposit not found' });
+    return;
+  }
+  const user = getUserById(req.user!.id)!;
+  res.json({
+    id: dep.id,
+    status: dep.status,
+    confirmed: dep.status === 'confirmed',
+    amount: dep.amount,
+    balance: roundTon(user.balance),
   });
 });
 

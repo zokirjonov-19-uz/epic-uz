@@ -164,3 +164,19 @@ userbotRouter.post('/withdrawals/:id/status', (req, res) => {
 
   res.json({ ok: true });
 });
+
+/**
+ * Called by Python Telethon Userbot (@EpickV2) when an incoming @CardXabarBot or @HUMOcardbot
+ * transfer notification arrives, automatically crediting the matching unique-UZS deposit.
+ */
+userbotRouter.post('/uzs-payment-detected', async (req, res) => {
+  const text = String(req.body?.text || '').trim();
+  const source = String(req.body?.source || 'cardxabar_userbot');
+  if (!text) {
+    res.status(400).json({ error: 'text is required' });
+    return;
+  }
+  const { matchAndFinalizeUzsPayment } = await import('../services/cardXabarService.js');
+  const result = matchAndFinalizeUzsPayment(text, source);
+  res.json(result);
+});

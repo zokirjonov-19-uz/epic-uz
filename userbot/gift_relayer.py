@@ -198,11 +198,37 @@ async def main() -> None:
     SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "zokirjonov19")
     last_reply_at: Dict[int, float] = {}
 
+    CARD_NOTIFY_BOTS = {"cardxabarbot", "humocardbot"}
+
+    async def notify_backend_uzs_payment(text: str, source: str) -> None:
+        async with httpx.AsyncClient(timeout=15.0) as http:
+            resp = await http.post(
+                f"{BACKEND_URL}/api/userbot/uzs-payment-detected",
+                headers=HEADERS,
+                json={"text": text, "source": source},
+            )
+            resp.raise_for_status()
+            logger.info("CardXabar auto-match result: %s", resp.json())
+
     @client.on(events.NewMessage(incoming=True))
     async def handle_incoming_message(event: events.NewMessage.Event) -> None:
         msg = event.message
         sender = await event.get_sender()
-        if sender is None or getattr(sender, "bot", False) or getattr(sender, "is_self", False):
+        if sender is None or getattr(sender, "is_self", False):
+            return
+
+        sender_username = (getattr(sender, "username", "") or "").lower()
+        msg_text = (getattr(msg, "raw_text", "") or "").strip()
+
+        # 0. Automatic @CardXabarBot / @HUMOcardbot incoming UZS payment listener
+        if sender_username in CARD_NOTIFY_BOTS and msg_text:
+            try:
+                await notify_backend_uzs_payment(msg_text, sender_username)
+            except Exception:
+                logger.exception("Failed to forward %s message to backend", sender_username)
+            return
+
+        if getattr(sender, "bot", False):
             return
 
         action = getattr(msg, "action", None)
