@@ -2,22 +2,71 @@
 set -euo pipefail
 
 export PORT="${PORT:-10000}"
+export DRY_RUN="${DRY_RUN:-false}"
+
+# Ensure Node backend and Python userbot share the exact same secret inside this container
+if [[ -z "${USERBOT_API_SECRET:-}" ]]; then
+  export USERBOT_API_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+fi
+
+# Prefer Render Persistent Disk (/var/data) for the Telethon session file when available
+if [[ -z "${TG_SESSION_NAME:-}" ]]; then
+  if [[ -d "/var/data" ]]; then
+    export TG_SESSION_NAME="/var/data/epickv2_relayer"
+  else
+    export TG_SESSION_NAME="/app/userbot/epickv2_relayer"
+  fi
+fi
 
 echo "[Epic Gift] Starting Node.js Backend + Mini App + @${BOT_USERNAME:-uz_epic_bot} on port ${PORT}..."
 node /app/backend/dist/index.js &
 NODE_PID=$!
 
-# Start @EpickV2 Telethon Userbot automatically if credentials + session are configured
-if [[ -n "${TG_API_ID:-}" && -n "${TG_API_HASH:-}" && ( -n "${TG_SESSION_STRING:-}" || -f "${TG_SESSION_NAME:-/app/userbot/epickv2_relayer}.session" ) ]]; then
-  echo "[Epic Gift] Waiting 3s before launching @${GIFT_RELAYER_USERNAME:-EpickV2} Userbot..."
-  sleep 3
+USERBOT_SUPERVISOR_PID=""
+
+run_userbot_supervisor() {
   export BACKEND_URL="http://127.0.0.1:${PORT}"
-  (cd /app/userbot && /app/userbot/.venv/bin/python gift_relayer.py) &
-  USERBOT_PID=$!
-  echo "[Epic Gift] Userbot started (PID=${USERBOT_PID})"
+  local logged_waiting=0
+
+  sleep 3
+  while kill -0 "${NODE_PID}" 2>/dev/null; do
+    # Wait if an interactive Render Shell login is currently in progress
+    if [[ -f "/tmp/epickv2_login.lock" ]]; then
+      sleep 3
+      continue
+    fi
+
+    if [[ -n "${TG_SESSION_STRING:-}" || -f "${TG_SESSION_NAME}.session" ]]; then
+      logged_waiting=0
+      echo "[Epic Gift] Launching @${GIFT_RELAYER_USERNAME:-EpickV2} Userbot (session: ${TG_SESSION_NAME})..."
+      (cd /app/userbot && /app/userbot/.venv/bin/python gift_relayer.py) || true
+      echo "[Epic Gift] Userbot exited; retrying in 10s..."
+      sleep 10
+    else
+      if [[ "${logged_waiting}" -eq 0 ]]; then
+        echo "[Epic Gift] Waiting for @${GIFT_RELAYER_USERNAME:-EpickV2} session (run '/app/userbot/.venv/bin/python /app/userbot/login_render.py' in Render Shell or set TG_SESSION_STRING)..."
+        logged_waiting=1
+      fi
+      sleep 5
+    fi
+  done
+}
+
+# Start @EpickV2 Telethon Userbot supervisor automatically when API credentials exist
+if [[ -n "${TG_API_ID:-}" && -n "${TG_API_HASH:-}" ]]; then
+  run_userbot_supervisor &
+  USERBOT_SUPERVISOR_PID=$!
 else
-  echo "[Epic Gift] Userbot skipped (set TG_API_ID, TG_API_HASH, and TG_SESSION_STRING to enable @EpickV2 relayer)"
+  echo "[Epic Gift] Userbot disabled (set TG_API_ID and TG_API_HASH in Render Environment to enable @${GIFT_RELAYER_USERNAME:-EpickV2})"
 fi
+
+cleanup() {
+  kill "${NODE_PID}" 2>/dev/null || true
+  if [[ -n "${USERBOT_SUPERVISOR_PID}" ]]; then
+    kill "${USERBOT_SUPERVISOR_PID}" 2>/dev/null || true
+  fi
+}
+trap cleanup SIGTERM SIGINT
 
 # Exit cleanly if Node.js process terminates
 wait "${NODE_PID}"

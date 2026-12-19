@@ -47,5 +47,7 @@ services:
         sync: false
       - key: TG_API_HASH
         sync: false
+      - key: TG_SESSION_NAME
+        value: /var/data/epickv2_relayer
       - key: TG_SESSION_STRING
         sync: false
