@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Flame, Gift, Snowflake, Swords } from 'lucide-react';
+import { Flame, Gift, Snowflake, X } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { getSocket } from '../api/socket';
 import { GiftArtwork } from '../components/GiftArtwork';
@@ -14,13 +14,36 @@ interface TvTGamePageProps {
   onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-interface StonePos {
+interface OrbPos {
   visible: boolean;
   xPct: number;
   yPct: number;
-  rotDeg: number;
   scale: number;
   landed: boolean;
+}
+
+/** 1:1 Cute Ice / Fire Robot Avatar matching @epic_gift_bot Screenshots */
+function TeamBotAvatar({ team, size = 34 }: { team: 'ice' | 'fire'; size?: number }) {
+  const isIce = team === 'ice';
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
+      <circle cx="20" cy="20" r="19" fill={isIce ? '#0f172a' : '#2a1205'} stroke={isIce ? '#38bdf8' : '#f97316'} strokeWidth="2" />
+      {/* Crown / Antenna */}
+      {isIce ? (
+        <path d="M20 5v6M17 7l3 2 3-2" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <path d="M16 11c0-3 4-6 4-6s4 3 4 6c0 2-1.8 3-4 3s-4-1-4-3z" fill="#fb923c" />
+      )}
+      {/* Robot head */}
+      <rect x="10" y="12" width="20" height="17" rx="6" fill={isIce ? '#38bdf8' : '#ea580c'} />
+      <rect x="13" y="15" width="14" height="9" rx="3.5" fill={isIce ? '#0c4a6e' : '#431407'} />
+      {/* Glowing eyes */}
+      <circle cx="17" cy="19.5" r="2.1" fill={isIce ? '#e0f2fe' : '#fde047'} />
+      <circle cx="23" cy="19.5" r="2.1" fill={isIce ? '#e0f2fe' : '#fde047'} />
+      {/* Smile */}
+      <path d="M17.5 26.2c1.2 1 3.8 1 5 0" stroke={isIce ? '#e0f2fe' : '#fed7aa'} strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: TvTGamePageProps) {
@@ -31,12 +54,12 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [selectedGiftIds, setSelectedGiftIds] = useState<string[]>([]);
   const [showGiftModal, setShowGiftModal] = useState(false);
+  const [dismissedRound, setDismissedRound] = useState<number>(0);
   const [busy, setBusy] = useState(false);
-  const [stone, setStone] = useState<StonePos>({
+  const [orb, setOrb] = useState<OrbPos>({
     visible: false,
     xPct: 50,
-    yPct: 50,
-    rotDeg: 0,
+    yPct: 48,
     scale: 1,
     landed: false,
   });
@@ -54,23 +77,22 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
     };
   }, []);
 
-  // 60fps Stone Toss ("Toshcha otilishi") animation during battling phase
+  // 60fps Luminous White Ball/Orb Toss matching @epic_gift_bot Screenshots 6 & 8
   useEffect(() => {
     if (!state) return;
 
     if (state.phase === 'countdown') {
       if (animRef.current) cancelAnimationFrame(animRef.current);
       animRoundRef.current = 0;
-      setStone({ visible: false, xPct: 50, yPct: 50, rotDeg: 0, scale: 1, landed: false });
+      setOrb({ visible: false, xPct: 50, yPct: 48, scale: 1, landed: false });
       return;
     }
 
-    const targetX =
-      state.stoneLandingPct ?? (state.winningTeam === 'ice' ? 25 : 75);
+    const targetX = state.stoneLandingPct ?? (state.winningTeam === 'ice' ? 24 : 76);
 
     if (state.phase === 'result') {
       if (animRef.current) cancelAnimationFrame(animRef.current);
-      setStone({ visible: true, xPct: targetX, yPct: 58, rotDeg: 0, scale: 1.08, landed: true });
+      setOrb({ visible: true, xPct: targetX, yPct: 48, scale: 1.05, landed: true });
       return;
     }
 
@@ -85,29 +107,17 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
       const step = (now: number) => {
         const elapsed = now - startTime;
         const t = Math.min(1, elapsed / durationMs);
-        // Smooth ease-out toward the final landing coordinate
         const ease = 1 - Math.pow(1 - t, 3);
-        // Dramatic sweeping oscillation across both Ice and Fire that dampens to 0 at landing
         const swayAmp = 34 * Math.pow(1 - t, 1.55);
         const sway = Math.sin(t * Math.PI * 5.5) * swayAmp;
-        const xPct = Math.max(8, Math.min(92, startX + (targetX - startX) * ease + sway));
+        const xPct = Math.max(10, Math.min(90, startX + (targetX - startX) * ease + sway));
 
-        // Parabolic 3-bounce stone arc (starts high, bounces twice, settles at y = 58%)
         const bounceEnvelope = Math.pow(1 - t, 1.35);
         const bounceWave = Math.abs(Math.sin(t * Math.PI * 3.5));
-        const yPct = 58 - bounceWave * 44 * bounceEnvelope;
+        const yPct = 48 - bounceWave * 32 * bounceEnvelope;
+        const scale = 1 + bounceWave * 0.24 * bounceEnvelope;
 
-        const rotDeg = (1 - ease) * 900;
-        const scale = 1 + bounceWave * 0.28 * bounceEnvelope;
-
-        setStone({
-          visible: true,
-          xPct,
-          yPct,
-          rotDeg,
-          scale,
-          landed: t >= 1,
-        });
+        setOrb({ visible: true, xPct, yPct, scale, landed: t >= 1 });
 
         if (t < 1) {
           animRef.current = requestAnimationFrame(step);
@@ -146,91 +156,110 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
     }
   };
 
-  const totalPot = (state?.iceTotal || 0) + (state?.fireTotal || 0);
-  const iceMult = state && state.iceTotal > 0 ? ((totalPot * 0.95) / state.iceTotal).toFixed(2) : '1.95';
-  const fireMult = state && state.fireTotal > 0 ? ((totalPot * 0.95) / state.fireTotal).toFixed(2) : '1.95';
+  const commPct = state?.commissionPct ?? 5;
+  const keepRatio = (100 - commPct) / 100;
+  const iceTotal = state?.iceTotal || 0;
+  const fireTotal = state?.fireTotal || 0;
+  const iceMult = iceTotal > 0 ? ((iceTotal + fireTotal * keepRatio) / iceTotal).toFixed(2) : '1.95';
+  const fireMult = fireTotal > 0 ? ((fireTotal + iceTotal * keepRatio) / fireTotal).toFixed(2) : '1.95';
 
-  // Keep seam at exact weighted odds boundary so stone visually lands inside Ice or Fire territory
-  const icePct = Math.max(14, Math.min(86, state?.iceChance ?? 50));
+  const isBattling = state?.phase === 'battling';
+  const isResult = state?.phase === 'result';
+  const icePct =
+    isResult && state?.winningTeam
+      ? state.winningTeam === 'ice'
+        ? 100
+        : 0
+      : Math.max(14, Math.min(86, state?.iceChance ?? 50));
 
   const ringProgress = state?.phase === 'countdown' ? (state.countdown / 15) * 163 : 163;
+  const ringColor = state?.phase === 'countdown' && state.countdown <= 5 ? '#f59e0b' : '#8b5cf6';
+
   const filteredPlayers = (state?.players || []).filter((p) => (tab === 'all' ? true : p.team === tab));
   const icePlayers = (state?.players || []).filter((p) => p.team === 'ice');
   const firePlayers = (state?.players || []).filter((p) => p.team === 'fire');
-  const iceGifts = icePlayers.filter((p) => p.giftIconKey).slice(0, 3);
-  const fireGifts = firePlayers.filter((p) => p.giftIconKey).slice(0, 3);
+  const iceGiftIcons = icePlayers.flatMap((p) => (p.giftIcons?.length ? p.giftIcons : p.giftIconKey ? [p.giftIconKey] : []));
+  const fireGiftIcons = firePlayers.flatMap((p) => (p.giftIcons?.length ? p.giftIcons : p.giftIconKey ? [p.giftIconKey] : []));
+
+  const showPayoutSheet = isResult && state?.winningTeam && dismissedRound !== state.roundId;
 
   return (
     <div className="col" style={{ gap: 10 }}>
-      {/* Two-Tier Ice vs Fire Arena with Stone Toss */}
+      {/* 1:1 Two-Tier Ice vs Fire Arena matching @epic_gift_bot Screenshots */}
       <div className="tvt-arena-card">
-        {/* Top Dark Scoreboard Tier */}
-        <div className="tvt-scoreboard-tier">
-          <div className="col" style={{ gap: 4 }}>
-            <div className="row" style={{ gap: 5, fontSize: 12, fontWeight: 700, color: '#7dd3fc' }}>
-              <Snowflake size={14} /> <span>Ice</span>
+        {/* Top Dark Scoreboard Tier (shown during countdown, collapses during battle/result like Screenshot 6 & 8) */}
+        {state?.phase === 'countdown' && (
+          <div className="tvt-scoreboard-tier">
+            <div className="col" style={{ gap: 4 }}>
+              <div className="row" style={{ gap: 5, fontSize: 12, fontWeight: 700, color: '#7dd3fc' }}>
+                <Snowflake size={14} /> <span>Ice</span>
+              </div>
+              <div className="row" style={{ fontSize: 21, fontWeight: 900 }}>
+                <TonIcon size={16} /> <span>{iceTotal.toFixed(2)}</span>
+              </div>
+              <div className="row" style={{ gap: 5 }}>
+                <span className="tvt-mult-badge">x{iceMult}</span>
+                {iceGiftIcons.length > 0 && (
+                  <div className="tvt-mini-gifts">
+                    {iceGiftIcons.slice(0, 3).map((ic, i) => (
+                      <span key={i} className="tvt-mini-gift-chip">
+                        <GiftArtwork iconKey={ic} size={17} />
+                      </span>
+                    ))}
+                    {iceGiftIcons.length > 3 && <span className="tvt-more-txt">+{iceGiftIcons.length - 3}</span>}
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="row" style={{ fontSize: 21, fontWeight: 900 }}>
-              <TonIcon size={16} /> <span>{(state?.iceTotal ?? 0).toFixed(2)}</span>
+
+            {/* Center Circular Progress Ring Timer */}
+            <div className="tvt-ring-timer">
+              <svg width="62" height="62" viewBox="0 0 62 62" style={{ transform: 'rotate(-90deg)' }}>
+                <circle cx="31" cy="31" r="26" fill="#0d0e15" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
+                <circle
+                  cx="31"
+                  cy="31"
+                  r="26"
+                  fill="none"
+                  stroke={ringColor}
+                  strokeWidth="4"
+                  strokeDasharray={`${ringProgress} 164`}
+                  strokeLinecap="round"
+                  style={{ transition: 'stroke-dasharray 0.85s linear, stroke 0.25s ease' }}
+                />
+              </svg>
+              <span className="tvt-ring-num" style={{ color: state.countdown <= 5 ? '#fbbf24' : '#fff' }}>
+                {state.countdown}
+              </span>
             </div>
-            <div className="row" style={{ gap: 5 }}>
-              <span className="tvt-mult-badge">x{iceMult}</span>
-              {iceGifts.length > 0 && (
-                <div className="tvt-mini-gifts">
-                  {iceGifts.map((g) => (
-                    <GiftArtwork key={g.id} iconKey={g.giftIconKey!} size={18} />
-                  ))}
-                </div>
-              )}
+
+            <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}>
+              <div className="row" style={{ gap: 5, fontSize: 12, fontWeight: 700, color: '#fdba74' }}>
+                <span>Fire</span> <Flame size={14} />
+              </div>
+              <div className="row" style={{ fontSize: 21, fontWeight: 900 }}>
+                <span>{fireTotal.toFixed(2)}</span> <TonIcon size={16} />
+              </div>
+              <div className="row" style={{ gap: 5 }}>
+                {fireGiftIcons.length > 0 && (
+                  <div className="tvt-mini-gifts">
+                    {fireGiftIcons.length > 3 && <span className="tvt-more-txt">+{fireGiftIcons.length - 3}</span>}
+                    {fireGiftIcons.slice(0, 3).map((ic, i) => (
+                      <span key={i} className="tvt-mini-gift-chip">
+                        <GiftArtwork iconKey={ic} size={17} />
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <span className="tvt-mult-badge">x{fireMult}</span>
+              </div>
             </div>
           </div>
+        )}
 
-          {/* Center Circular Progress Ring Timer */}
-          <div className="tvt-ring-timer">
-            <svg width="62" height="62" viewBox="0 0 62 62" style={{ transform: 'rotate(-90deg)' }}>
-              <circle cx="31" cy="31" r="26" fill="#0d0e15" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
-              <circle
-                cx="31"
-                cy="31"
-                r="26"
-                fill="none"
-                stroke={state?.phase === 'battling' ? '#f97316' : '#8b5cf6'}
-                strokeWidth="4"
-                strokeDasharray={`${ringProgress} 164`}
-                strokeLinecap="round"
-                style={{ transition: 'stroke-dasharray 0.85s linear' }}
-              />
-            </svg>
-            <span className="tvt-ring-num">
-              {state?.phase === 'countdown' ? state.countdown : state?.phase === 'battling' ? <Swords size={18} /> : 'WIN'}
-            </span>
-          </div>
-
-          <div className="col" style={{ gap: 4, alignItems: 'flex-end' }}>
-            <div className="row" style={{ gap: 5, fontSize: 12, fontWeight: 700, color: '#fdba74' }}>
-              <span>Fire</span> <Flame size={14} />
-            </div>
-            <div className="row" style={{ fontSize: 21, fontWeight: 900 }}>
-              <span>{(state?.fireTotal ?? 0).toFixed(2)}</span> <TonIcon size={16} />
-            </div>
-            <div className="row" style={{ gap: 5 }}>
-              {fireGifts.length > 0 && (
-                <div className="tvt-mini-gifts">
-                  {fireGifts.map((g) => (
-                    <GiftArtwork key={g.id} iconKey={g.giftIconKey!} size={18} />
-                  ))}
-                </div>
-              )}
-              <span className="tvt-mult-badge">x{fireMult}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Clash Tier with Jagged Seam & Stone Toss Physics */}
+        {/* Clash Tier with Ice Mountains, Fire Flames, Zigzag Seam & Luminous White Ball */}
         <div
-          className={`tvt-clash-tier ${state?.phase === 'battling' ? 'clashing' : ''} ${
-            stone.landed && state?.winningTeam ? `winner-${state.winningTeam}` : ''
-          }`}
+          className={`tvt-clash-tier ${isBattling || isResult ? 'expanded' : ''} ${isBattling ? 'clashing' : ''}`}
         >
           <div className="tvt-bg-ice" style={{ width: `${icePct}%` }}>
             <svg className="tvt-ice-spikes" viewBox="0 0 180 90" preserveAspectRatio="none">
@@ -249,92 +278,95 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
             </svg>
           </div>
 
-          <svg
-            className="tvt-zigzag-seam"
-            style={{ left: `calc(${icePct}% - 12px)` }}
-            viewBox="0 0 24 120"
-            preserveAspectRatio="none"
-          >
-            <polyline
-              points="14,0 5,18 19,36 5,54 19,72 5,90 19,108 12,120"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="2.8"
-              strokeLinejoin="round"
-            />
-          </svg>
-
-          {/* Animated Tossed Battle Stone ("Toshcha") */}
-          {stone.visible && (
-            <div
-              className={`tvt-stone-wrap ${stone.landed ? 'landed' : ''}`}
-              style={{
-                left: `${stone.xPct}%`,
-                top: `${stone.yPct}%`,
-              }}
+          {!isResult && (
+            <svg
+              className="tvt-zigzag-seam"
+              style={{ left: `calc(${icePct}% - 12px)` }}
+              viewBox="0 0 24 120"
+              preserveAspectRatio="none"
             >
-              {stone.landed && (
+              <polyline
+                points="14,0 5,18 19,36 5,54 19,72 5,90 19,108 12,120"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="2.8"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+
+          {/* 1:1 Luminous White Ball ("Top") matching Screenshots 6 & 8 */}
+          {orb.visible && (
+            <div
+              className={`tvt-white-ball-wrap ${orb.landed ? 'landed' : ''}`}
+              style={{ left: `${orb.xPct}%`, top: `${orb.yPct}%` }}
+            >
+              {orb.landed && (
                 <div
                   className="tvt-stone-ripple"
-                  style={{
-                    borderColor: state?.winningTeam === 'ice' ? '#38bdf8' : '#fb923c',
-                  }}
+                  style={{ borderColor: state?.winningTeam === 'ice' ? '#bae6fd' : '#fed7aa' }}
                 />
               )}
               <div
-                className="tvt-stone-orb"
-                style={{
-                  transform: `scale(${stone.scale}) rotate(${stone.rotDeg}deg)`,
-                  boxShadow: stone.landed
-                    ? state?.winningTeam === 'ice'
-                      ? '0 0 22px #38bdf8, 0 0 8px #fff'
-                      : '0 0 22px #fb923c, 0 0 8px #fff'
-                    : '0 0 18px rgba(250, 204, 21, 0.9), 0 4px 12px rgba(0,0,0,0.55)',
-                }}
-              >
-                <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
-                  <polygon points="16,2 28,11 24,27 8,27 4,11" fill="url(#stoneGrad)" stroke="#ffffff" strokeWidth="1.8" />
-                  <polygon points="16,2 22,12 16,20 10,12" fill="rgba(255,255,255,0.45)" />
-                  <defs>
-                    <linearGradient id="stoneGrad" x1="4" y1="2" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-                      <stop stopColor="#fde047" />
-                      <stop offset="0.5" stopColor="#a855f7" />
-                      <stop offset="1" stopColor="#38bdf8" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-              </div>
+                className="tvt-white-ball"
+                style={{ transform: `scale(${orb.scale})` }}
+              />
             </div>
           )}
 
-          {/* Percentages + Team Avatar Clusters */}
+          {/* Percentages, Center Winner Banner / Floating Join Toast, & Team Avatar Clusters */}
           <div className="tvt-clash-overlay">
-            <div className="row-between">
+            <div className="row-between" style={{ alignItems: 'flex-start' }}>
               <span style={{ fontWeight: 900, fontSize: 15, textShadow: '0 2px 8px rgba(0,0,0,0.6)' }}>
                 {state?.iceChance ?? 50}%
               </span>
-              {state?.phase === 'battling' && (
-                <span className="pill-stat" style={{ background: 'rgba(15,23,42,0.82)' }}>
-                  <Swords size={12} /> {stone.landed ? `${state.winningTeam?.toUpperCase()} WINS` : 'TOSSING...'}
-                </span>
+
+              {isResult && state?.winningTeam && (
+                <div className="col" style={{ alignItems: 'center', gap: 4 }}>
+                  <span className="tvt-result-pill">
+                    {state.winningTeam === 'ice' ? 'Ice wins' : 'Fire wins'}
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>
+                    Next round in {state.nextRoundIn ?? 3}s
+                  </span>
+                </div>
               )}
+
               <span style={{ fontWeight: 900, fontSize: 15, textShadow: '0 2px 8px rgba(0,0,0,0.6)' }}>
                 {state?.fireChance ?? 50}%
               </span>
             </div>
 
-            <div className="row-between">
+            <div className="row-between" style={{ alignItems: 'flex-end' }}>
               <div className="tvt-avatar-stack">
                 {icePlayers.slice(0, 3).map((p) => (
-                  <span key={p.id} className="tvt-mini-av ice">
-                    {p.isBot ? <Bot size={13} /> : p.username[0]?.toUpperCase()}
+                  <span key={p.id} className={`tvt-mini-av ${p.isBot ? 'bot' : 'ice'}`}>
+                    {p.isBot ? <TeamBotAvatar team="ice" size={26} /> : p.username[0]?.toUpperCase()}
                   </span>
                 ))}
+                {icePlayers.length > 3 && <span className="tvt-more-txt" style={{ marginLeft: 8 }}>+{icePlayers.length - 3}</span>}
               </div>
+
+              {/* Floating Live Stake Banner matching Screenshot 5 */}
+              {state?.phase === 'countdown' && state.lastJoinBanner && (
+                <div className="tvt-join-toast">
+                  {state.lastJoinBanner.isBot ? (
+                    <TeamBotAvatar team={state.lastJoinBanner.team} size={18} />
+                  ) : null}
+                  <span style={{ fontWeight: 800, fontSize: 11 }}>{state.lastJoinBanner.username}</span>
+                  {state.lastJoinBanner.isBot && <span className="tvt-bot-tag">BOT</span>}
+                  <span className="row" style={{ gap: 3, fontWeight: 800, fontSize: 11, color: '#7dd3fc' }}>
+                    <TonIcon size={11} /> +{state.lastJoinBanner.amount.toFixed(2)}
+                  </span>
+                  {state.lastJoinBanner.isGift && <Gift size={11} color="#e2e8f0" />}
+                </div>
+              )}
+
               <div className="tvt-avatar-stack">
+                {firePlayers.length > 3 && <span className="tvt-more-txt" style={{ marginRight: 8 }}>+{firePlayers.length - 3}</span>}
                 {firePlayers.slice(0, 3).map((p) => (
-                  <span key={p.id} className="tvt-mini-av fire">
-                    {p.isBot ? <Bot size={13} /> : p.username[0]?.toUpperCase()}
+                  <span key={p.id} className={`tvt-mini-av ${p.isBot ? 'bot' : 'fire'}`}>
+                    {p.isBot ? <TeamBotAvatar team="fire" size={26} /> : p.username[0]?.toUpperCase()}
                   </span>
                 ))}
               </div>
@@ -343,7 +375,7 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
         </div>
       </div>
 
-      {/* Players Card with Filter Tabs */}
+      {/* Players Card with Filter Tabs matching Screenshots 5, 6, 7 */}
       <div className="panel col" style={{ gap: 8, background: '#14151e' }}>
         <div className="seg-tabs">
           <button className={`seg-tab ${tab === 'all' ? 'active' : ''}`} onClick={() => setTab('all')}>
@@ -360,37 +392,49 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
         </div>
 
         <div className="col" style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
-          {filteredPlayers.map((p) => (
-            <div key={p.id} className="row-between" style={{ padding: '7px 4px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-              <div className="row" style={{ gap: 10 }}>
-                <div className="tvt-row-avatar" style={{ background: p.team === 'ice' ? '#0284c7' : '#ea580c' }}>
-                  <span>{p.isBot ? <Bot size={17} /> : p.username[0]?.toUpperCase()}</span>
-                  <span className={`tvt-corner-dot ${p.team}`}>
-                    {p.team === 'ice' ? <Snowflake size={9} /> : <Flame size={9} />}
+          {filteredPlayers.map((p) => {
+            const pIcons = p.giftIcons?.length ? p.giftIcons : p.giftIconKey ? [p.giftIconKey] : [];
+            return (
+              <div key={p.id} className="row-between" style={{ padding: '7px 4px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <div className="tvt-row-avatar" style={{ background: p.isBot ? 'transparent' : p.team === 'ice' ? '#0284c7' : '#ea580c' }}>
+                    {p.isBot ? <TeamBotAvatar team={p.team} size={36} /> : <span>{p.username[0]?.toUpperCase()}</span>}
+                    <span className={`tvt-corner-dot ${p.team}`}>
+                      {p.team === 'ice' ? <Snowflake size={9} /> : <Flame size={9} />}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="row" style={{ gap: 6 }}>
+                      <span style={{ fontWeight: 800, fontSize: 13 }}>{p.username}</span>
+                      {p.isBot && <span className="tvt-bot-tag">BOT</span>}
+                    </div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: p.team === 'ice' ? '#38bdf8' : '#fb923c' }}>
+                      {p.teamSharePct}% of {p.team === 'ice' ? 'Ice' : 'Fire'}
+                    </div>
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  {pIcons.length > 0 ? (
+                    <div className="row" style={{ gap: 4 }}>
+                      {pIcons.slice(0, 3).map((ic, idx) => (
+                        <span key={idx} className="tvt-row-gift-box">
+                          <GiftArtwork iconKey={ic} size={22} />
+                        </span>
+                      ))}
+                      {pIcons.length > 3 && <span className="tvt-row-gift-box">+{pIcons.length - 3}</span>}
+                    </div>
+                  ) : (
+                    <span className="tvt-stake-pill">
+                      <TonIcon size={12} /> {p.amount.toFixed(2)}
+                    </span>
+                  )}
+                  <span className="row" style={{ gap: 4, fontWeight: 900, fontSize: 13, minWidth: 58, justifyContent: 'flex-end' }}>
+                    <TonIcon size={12} /> {p.amount.toFixed(2)}
                   </span>
                 </div>
-                <div>
-                  <div className="row" style={{ gap: 6 }}>
-                    <span style={{ fontWeight: 800, fontSize: 13 }}>{p.username}</span>
-                    {p.giftName && (
-                      <span className="pill-stat" style={{ fontSize: 10, padding: '1px 6px' }}>
-                        {p.giftName}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: p.team === 'ice' ? '#38bdf8' : '#fb923c' }}>
-                    {p.teamSharePct}% of {p.team === 'ice' ? 'Ice' : 'Fire'}
-                  </div>
-                </div>
               </div>
-              <div className="row" style={{ gap: 8 }}>
-                {p.giftIconKey && <GiftArtwork iconKey={p.giftIconKey} size={22} />}
-                <span className="tvt-stake-pill">
-                  <TonIcon size={12} /> {p.amount.toFixed(2)}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -457,35 +501,93 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
         </div>
       </div>
 
-      {/* Payouts Modal on Result */}
-      {state?.phase === 'result' && state.winningTeam && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="row">
-              {state.winningTeam === 'ice' ? <Snowflake size={24} color="#38bdf8" /> : <Flame size={24} color="#f97316" />}
-              <div>
-                <h2 style={{ fontSize: 20, fontWeight: 900 }}>
-                  {state.winningTeam === 'ice' ? 'Ice wins!' : 'Fire wins!'}
-                </h2>
-                <div className="muted">Round #{state.roundId}</div>
+      {/* 1:1 Bottom-Sheet Payouts Modal matching Screenshot 8 */}
+      {showPayoutSheet && state?.winningTeam && (
+        <div className="modal-backdrop" style={{ alignItems: 'flex-end', padding: 0 }} onClick={() => setDismissedRound(state.roundId)}>
+          <div className="tvt-payout-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="row-between">
+              <div className="row" style={{ gap: 12 }}>
+                <div className={`tvt-win-circle ${state.winningTeam}`}>
+                  {state.winningTeam === 'ice' ? <Snowflake size={24} color="#fff" /> : <Flame size={24} color="#fff" />}
+                </div>
+                <div>
+                  <h2 style={{ fontSize: 20, fontWeight: 900, color: state.winningTeam === 'ice' ? '#38bdf8' : '#fb923c' }}>
+                    {state.winningTeam === 'ice' ? 'Ice wins!' : 'Fire wins!'}
+                  </h2>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    Round #{state.roundId} • {state.winningTeam === 'ice' ? state.iceChance : state.fireChance}%
+                  </div>
+                </div>
               </div>
+              <button className="back-btn" onClick={() => setDismissedRound(state.roundId)}>
+                <X size={16} />
+              </button>
             </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <div className="panel" style={{ padding: 10, background: 'rgba(14,165,233,0.14)' }}>
-                <div className="small-label">Ice Pot</div>
-                <div style={{ fontWeight: 900 }}>{state.iceTotal.toFixed(2)} TON</div>
+              <div className={`tvt-summary-box ${state.winningTeam === 'ice' ? 'won-ice' : ''}`}>
+                <div className="row" style={{ gap: 6 }}>
+                  <Snowflake size={15} color="#38bdf8" />
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#7dd3fc' }}>Ice</div>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: state.winningTeam === 'ice' ? '#4ade80' : '#f87171' }}>
+                      {state.winningTeam === 'ice' ? 'WON' : 'LOST'}
+                    </div>
+                  </div>
+                </div>
+                <span className="row" style={{ gap: 4, fontWeight: 900, fontSize: 14 }}>
+                  <TonIcon size={13} /> {state.iceTotal.toFixed(2)}
+                </span>
               </div>
-              <div className="panel" style={{ padding: 10, background: 'rgba(249,115,22,0.14)' }}>
-                <div className="small-label">Fire Pot</div>
-                <div style={{ fontWeight: 900 }}>{state.fireTotal.toFixed(2)} TON</div>
+              <div className={`tvt-summary-box ${state.winningTeam === 'fire' ? 'won-fire' : ''}`}>
+                <div className="row" style={{ gap: 6 }}>
+                  <Flame size={15} color="#fb923c" />
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#fdba74' }}>Fire</div>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: state.winningTeam === 'fire' ? '#4ade80' : '#f87171' }}>
+                      {state.winningTeam === 'fire' ? 'WON' : 'LOST'}
+                    </div>
+                  </div>
+                </div>
+                <span className="row" style={{ gap: 4, fontWeight: 900, fontSize: 14 }}>
+                  <TonIcon size={13} /> {state.fireTotal.toFixed(2)}
+                </span>
               </div>
             </div>
-            <div className="small-label">Payouts ({state.payouts.length} winners)</div>
-            <div className="col" style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+
+            <div className="row-between" style={{ marginTop: 2 }}>
+              <span style={{ fontWeight: 800, fontSize: 14 }}>Payouts</span>
+              <span className="muted" style={{ fontSize: 12 }}>{state.payouts.length} winners</span>
+            </div>
+
+            <div className="col" style={{ gap: 6, maxHeight: 240, overflowY: 'auto' }}>
               {state.payouts.map((w) => (
-                <div key={w.id} className="row-between" style={{ padding: '7px 10px', borderRadius: 10, background: 'var(--bg-input)' }}>
-                  <span style={{ fontWeight: 700 }}>{w.username}</span>
-                  <span style={{ color: '#4ade80', fontWeight: 800 }}>+{w.profit.toFixed(2)} TON</span>
+                <div key={w.id} className="row-between" style={{ padding: '8px 6px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div className="row" style={{ gap: 10 }}>
+                    <div className="tvt-row-avatar" style={{ background: w.isBot ? 'transparent' : w.team === 'ice' ? '#0284c7' : '#ea580c' }}>
+                      {w.isBot ? <TeamBotAvatar team={w.team} size={34} /> : <span>{w.username[0]?.toUpperCase()}</span>}
+                    </div>
+                    <div>
+                      <div className="row" style={{ gap: 6 }}>
+                        <span style={{ fontWeight: 800, fontSize: 13 }}>{w.username}</span>
+                        {w.isBot && <span className="tvt-bot-tag">BOT</span>}
+                      </div>
+                      <div className="muted" style={{ fontSize: 11 }}>{w.teamSharePct}%</div>
+                    </div>
+                  </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    {w.giftIconKey && (
+                      <span className="tvt-row-gift-box">
+                        <GiftArtwork iconKey={w.giftIconKey} size={20} />
+                      </span>
+                    )}
+                    <span className="tvt-stake-pill" style={{ fontSize: 12 }}>
+                      <TonIcon size={11} /> {w.profit.toFixed(2)}
+                    </span>
+                    <span className="row" style={{ gap: 3, color: '#38bdf8', fontWeight: 900, fontSize: 13 }}>
+                      <TonIcon size={11} /> +{w.profit.toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>

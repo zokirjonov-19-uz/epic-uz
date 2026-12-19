@@ -2424,3 +2424,263 @@ button {
   color: #e2e8f0;
   border: 1px solid rgba(148, 163, 184, 0.45);
 }
+
+/* 1:1 TvT Ice vs Fire Arena Upgrades (White Ball, BOT Tags, Bottom-Sheet Payouts) */
+.tvt-clash-tier.expanded {
+  height: 178px;
+  transition: height 0.3s ease;
+}
+.tvt-mini-gift-chip {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tvt-more-txt {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.72);
+}
+.tvt-bot-tag {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.tvt-join-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 17, 26, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.tvt-row-gift-box {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+.tvt-mini-av.bot {
+  background: transparent;
+  border: none;
+}
+.tvt-white-ball-wrap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 7;
+  pointer-events: none;
+}
+.tvt-white-ball {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #ffffff 0%, #f0f9ff 62%, #cbd5e1 100%);
+  box-shadow: 0 0 18px 6px rgba(255, 255, 255, 0.88), 0 0 36px 10px rgba(186, 230, 253, 0.45);
+  will-change: transform;
+}
+.tvt-result-pill {
+  padding: 5px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+}
+.tvt-payout-sheet {
+  width: 100%;
+  max-width: 440px;
+  border-radius: 22px 22px 0 0;
+  background: #14151e;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 18px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.7);
+}
+.tvt-win-circle {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tvt-win-circle.ice {
+  background: radial-gradient(circle at 30% 30%, #38bdf8, #0369a1);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
+}
+.tvt-win-circle.fire {
+  background: radial-gradient(circle at 30% 30%, #fb923c, #c2410c);
+  box-shadow: 0 0 22px rgba(251, 146, 60, 0.55);
+}
+.tvt-summary-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tvt-summary-box.won-ice {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.12);
+}
+.tvt-summary-box.won-fire {
+  border-color: rgba(251, 146, 60, 0.65);
+  background: rgba(249, 115, 22, 0.12);
+}
+
+/* Rocket Flying Real Stellar Rocket Models Animation */
+.rocket-arena-stage {
+  height: 224px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 62%, rgba(56, 189, 248, 0.18), #090b12 72%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.rocket-arena-stage.is-crashed {
+  background: radial-gradient(circle at 50% 55%, rgba(239, 68, 68, 0.25), #0a0b12 72%);
+  animation: rocketCrashShake 0.35s ease;
+}
+.rocket-starfield {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 18% 22%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 78% 28%, #93c5fd, transparent),
+    radial-gradient(1.5px 1.5px at 45% 75%, #fff, transparent),
+    radial-gradient(2px 2px at 84% 72%, #c4b5fd, transparent),
+    radial-gradient(1.5px 1.5px at 14% 68%, #fff, transparent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+.rocket-warp-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.rocket-warp-lines span {
+  position: absolute;
+  width: 52px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(186, 230, 253, 0.85));
+  transform: rotate(-32deg);
+  animation: warpStreak 0.75s linear infinite;
+}
+@keyframes warpStreak {
+  0% { transform: translate(40px, -25px) rotate(-32deg); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translate(-220px, 140px) rotate(-32deg); opacity: 0; }
+}
+.rocket-model-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+.rocket-countdown-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.rocket-countdown-num {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 3.5px solid #38bdf8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: 900;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.38);
+}
+.rocket-idle-hover {
+  animation: rocketHover 1.6s ease-in-out infinite alternate;
+}
+@keyframes rocketHover {
+  from { transform: translateY(3px) rotate(-8deg); }
+  to { transform: translateY(-6px) rotate(4deg); }
+}
+.rocket-flight-vessel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s linear;
+}
+.rocket-thruster-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: rocketBob 0.55s ease-in-out infinite alternate;
+}
+.rocket-flying-img {
+  position: relative;
+  z-index: 2;
+  transform: rotate(14deg);
+}
+.rocket-exhaust-flame {
+  position: absolute;
+  bottom: -16px;
+  left: 10px;
+  width: 28px;
+  height: 46px;
+  border-radius: 50%;
+  transform: rotate(36deg);
+  filter: blur(2px);
+  z-index: 1;
+  animation: flameFlicker 0.14s ease-in-out infinite alternate;
+}
+@keyframes rocketBob {
+  from { transform: translateY(0px) rotate(-2deg); }
+  to { transform: translateY(-7px) rotate(3deg); }
+}
+@keyframes flameFlicker {
+  from { transform: rotate(36deg) scaleY(0.85) scaleX(0.9); opacity: 0.85; }
+  to { transform: rotate(36deg) scaleY(1.22) scaleX(1.08); opacity: 1; }
+}
+@keyframes rocketCrashShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+}

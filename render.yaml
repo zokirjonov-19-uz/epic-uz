@@ -51,3 +51,5 @@ services:
         value: /var/data/epickv2_relayer
       - key: TG_SESSION_STRING
         sync: false
+      - key: DATABASE_URL
+        sync: false

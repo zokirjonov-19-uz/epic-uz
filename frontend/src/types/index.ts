@@ -100,6 +100,12 @@ export interface RocketState {
   history: number[];
   players: RocketPlayerBet[];
   rocketSkin: 'green' | 'gold' | 'red';
+  rocketModel?: {
+    id: string;
+    name: string;
+    imageUrl: string;
+    glow: string;
+  };
 }
 
 export interface PvpParticipant {
@@ -144,6 +150,7 @@ export interface TvtPlayer {
   profit: number;
   giftName?: string;
   giftIconKey?: string;
+  giftIcons?: string[];
   isBot?: boolean;
 }
 
@@ -151,6 +158,8 @@ export interface TvtState {
   roundId: number;
   phase: 'countdown' | 'battling' | 'result';
   countdown: number;
+  nextRoundIn?: number;
+  commissionPct?: number;
   iceTotal: number;
   fireTotal: number;
   iceChance: number;
@@ -158,6 +167,13 @@ export interface TvtState {
   players: TvtPlayer[];
   winningTeam: 'ice' | 'fire' | null;
   stoneLandingPct: number | null;
+  lastJoinBanner?: {
+    username: string;
+    team: 'ice' | 'fire';
+    amount: number;
+    isBot: boolean;
+    isGift: boolean;
+  } | null;
   payouts: TvtPlayer[];
 }
 

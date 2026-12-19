@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { Server } from 'socket.io';
 import { v4 as uuidv4 } from 'uuid';
-import { db, adjustUserBalance, getSetting, getUserById, roundTon, type GiftRow } from '../db/database.js';
+import { db, adjustUserBalance, getSetting, getUserById, roundTon, setSetting, type GiftRow } from '../db/database.js';
 
 export interface PvpParticipant {
   id: string;
@@ -196,7 +196,15 @@ export class PvpEngine {
     this.emit();
 
     setTimeout(() => {
-      const payout = roundTon(totalPot * 0.95);
+      const rawComm = parseFloat(getSetting('pvp_commission_pct', '5'));
+      const commPct = Number.isFinite(rawComm) ? Math.max(0, Math.min(25, rawComm)) : 5;
+      const commAmount = roundTon(totalPot * (commPct / 100));
+      const payout = roundTon(Math.max(0, totalPot - commAmount));
+      const hasReal = this.participants.some((p) => !p.isBot && p.userId);
+      if (hasReal && commAmount > 0) {
+        const cur = parseFloat(getSetting('bot_commission_balance', '0')) || 0;
+        setSetting('bot_commission_balance', String(roundTon(cur + commAmount)));
+      }
       this.phase = 'result';
       this.winner = {
         username: picked.username,

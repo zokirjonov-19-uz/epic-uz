@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { Server } from 'socket.io';
 import { v4 as uuidv4 } from 'uuid';
-import { db, adjustUserBalance, getSetting, getUserById, roundTon, type GiftRow } from '../db/database.js';
+import { db, adjustUserBalance, getSetting, getUserById, roundTon, setSetting, type GiftRow } from '../db/database.js';
 
 export type TeamSide = 'ice' | 'fire';
 
@@ -15,13 +15,24 @@ export interface TvtPlayer {
   profit: number;
   giftName?: string;
   giftIconKey?: string;
+  giftIcons: string[];
   isBot?: boolean;
+}
+
+export interface TvtJoinBanner {
+  username: string;
+  team: TeamSide;
+  amount: number;
+  isBot: boolean;
+  isGift: boolean;
 }
 
 export interface TvtState {
   roundId: number;
   phase: 'countdown' | 'battling' | 'result';
   countdown: number;
+  nextRoundIn: number;
+  commissionPct: number;
   iceTotal: number;
   fireTotal: number;
   iceChance: number;
@@ -29,17 +40,20 @@ export interface TvtState {
   players: TvtPlayer[];
   winningTeam: TeamSide | null;
   stoneLandingPct: number | null;
+  lastJoinBanner: TvtJoinBanner | null;
   payouts: TvtPlayer[];
 }
 
 export class TvtEngine {
   private io: Server;
-  private roundId = 13630;
+  private roundId = 121220;
   private phase: 'countdown' | 'battling' | 'result' = 'countdown';
   private countdown = 15;
+  private nextRoundIn = 0;
   private players: TvtPlayer[] = [];
   private winningTeam: TeamSide | null = null;
   private stoneLandingPct: number | null = null;
+  private lastJoinBanner: TvtJoinBanner | null = null;
   private payouts: TvtPlayer[] = [];
   private timer: NodeJS.Timeout | null = null;
 
@@ -52,28 +66,40 @@ export class TvtEngine {
     const enabled = getSetting('tvt_bot_enabled', 'true') !== 'false';
     const rawMin = parseFloat(getSetting('tvt_bot_min', '0.5'));
     const rawMax = parseFloat(getSetting('tvt_bot_max', '15'));
+    const rawComm = parseFloat(getSetting('tvt_commission_pct', '5'));
     const min = Number.isFinite(rawMin) && rawMin >= 0.05 ? rawMin : 0.5;
     const max = Number.isFinite(rawMax) && rawMax >= min ? rawMax : Math.max(min, 15);
-    return { enabled, min, max };
+    const commissionPct = Number.isFinite(rawComm) ? Math.max(0, Math.min(25, rawComm)) : 5;
+    return { enabled, min, max, commissionPct };
   }
 
-  private pickBotStake(min: number, max: number): { amount: number; giftName?: string; giftIconKey?: string } {
-    // 50% chance to stake a real Telegram Gift whose live price is within [min, max]
+  private pickBotStake(min: number, max: number): { amount: number; giftName?: string; giftIconKey?: string; giftIcons: string[] } {
+    // 50% chance to stake 1-3 real Telegram Gifts within [min, max]
     if (Math.random() < 0.5) {
       const gifts = db
-        .prepare('SELECT * FROM gifts WHERE is_balance_reward = 0 AND price >= ? AND price <= ?')
+        .prepare("SELECT * FROM gifts WHERE is_balance_reward = 0 AND id NOT LIKE 'themed_%' AND id NOT LIKE 'tierbal_%' AND price >= ? AND price <= ?")
         .all(min, max) as GiftRow[];
       if (gifts.length > 0) {
-        const picked = gifts[Math.floor(Math.random() * gifts.length)];
+        const picked: GiftRow[] = [];
+        let total = 0;
+        const targetCount = 1 + Math.floor(Math.random() * Math.min(3, gifts.length));
+        for (let i = 0; i < targetCount; i++) {
+          const g = gifts[Math.floor(Math.random() * gifts.length)];
+          if (picked.length === 0 || total + g.price <= max) {
+            picked.push(g);
+            total += g.price;
+          }
+        }
         return {
-          amount: roundTon(picked.price),
-          giftName: picked.name,
-          giftIconKey: picked.icon_key,
+          amount: roundTon(total),
+          giftName: picked[0].name,
+          giftIconKey: picked[0].icon_key,
+          giftIcons: picked.map((g) => g.icon_key),
         };
       }
     }
     const raw = min + Math.random() * Math.max(0.01, max - min);
-    return { amount: Math.max(0.05, Math.round(raw * 100) / 100) };
+    return { amount: Math.max(0.05, Math.round(raw * 100) / 100), giftIcons: [] };
   }
 
   private calcTotals() {
@@ -93,10 +119,13 @@ export class TvtEngine {
 
   public getState(): TvtState {
     const { iceTotal, fireTotal, iceChance, fireChance } = this.calcTotals();
+    const { commissionPct } = this.getBotConfig();
     return {
       roundId: this.roundId,
       phase: this.phase,
       countdown: this.countdown,
+      nextRoundIn: this.nextRoundIn,
+      commissionPct,
       iceTotal,
       fireTotal,
       iceChance,
@@ -104,6 +133,7 @@ export class TvtEngine {
       players: [...this.players].sort((a, b) => b.amount - a.amount),
       winningTeam: this.winningTeam,
       stoneLandingPct: this.stoneLandingPct,
+      lastJoinBanner: this.lastJoinBanner,
       payouts: this.payouts,
     };
   }
@@ -114,27 +144,38 @@ export class TvtEngine {
 
   private addTeamBot(team: TeamSide, min: number, max: number): void {
     const stake = this.pickBotStake(min, max);
+    const name = team === 'ice' ? 'Ice' : 'Fire';
     this.players.push({
       id: uuidv4(),
       userId: null,
-      username: team === 'ice' ? 'Ice Bot' : 'Fire Bot',
+      username: name,
       team,
       amount: roundTon(stake.amount),
       teamSharePct: 0,
       profit: 0,
       giftName: stake.giftName,
       giftIconKey: stake.giftIconKey,
+      giftIcons: stake.giftIcons,
       isBot: true,
     });
+    this.lastJoinBanner = {
+      username: name,
+      team,
+      amount: roundTon(stake.amount),
+      isBot: true,
+      isGift: stake.giftIcons.length > 0,
+    };
   }
 
   private startNewRound(): void {
     this.roundId++;
     this.phase = 'countdown';
     this.countdown = 15;
+    this.nextRoundIn = 0;
     this.players = [];
     this.winningTeam = null;
     this.stoneLandingPct = null;
+    this.lastJoinBanner = null;
     this.payouts = [];
 
     const botCfg = this.getBotConfig();
@@ -163,20 +204,21 @@ export class TvtEngine {
   private startBattle(): void {
     this.phase = 'battling';
     const { iceTotal, fireTotal, iceChance } = this.calcTotals();
+    const { commissionPct } = this.getBotConfig();
     const total = iceTotal + fireTotal;
     const roll = (crypto.randomBytes(4).readUInt32BE(0) / 0xffffffff) * Math.max(0.01, total);
     const winner: TeamSide = roll <= iceTotal ? 'ice' : 'fire';
     this.winningTeam = winner;
 
-    // Stone toss landing coordinate matches visual Ice/Fire seam boundary cleanly
+    // White orb landing position strictly inside the winning side relative to visual seam
     const seam = Math.max(14, Math.min(86, iceChance));
     if (winner === 'ice') {
-      const low = 10;
-      const high = Math.max(low + 2, seam - 6);
+      const low = 12;
+      const high = Math.max(low + 2, seam - 7);
       this.stoneLandingPct = Math.round((low + Math.random() * (high - low)) * 10) / 10;
     } else {
-      const low = Math.min(88, seam + 6);
-      const high = 90;
+      const low = Math.min(86, seam + 7);
+      const high = 88;
       this.stoneLandingPct = Math.round((low + Math.random() * Math.max(2, high - low)) * 10) / 10;
     }
 
@@ -184,15 +226,25 @@ export class TvtEngine {
 
     setTimeout(() => {
       this.phase = 'result';
+      this.nextRoundIn = 5;
       const loserPot = winner === 'ice' ? fireTotal : iceTotal;
       const winnerPot = winner === 'ice' ? iceTotal : fireTotal;
-      const distributable = roundTon(loserPot * 0.95);
+
+      // Exact configurable commission % credited to Bot Balance, remainder split strictly by team share %
+      const commissionAmount = roundTon(loserPot * (commissionPct / 100));
+      const distributableProfit = roundTon(Math.max(0, loserPot - commissionAmount));
       const now = Date.now();
+
+      const hasRealPlayers = this.players.some((p) => !p.isBot && p.userId);
+      if (hasRealPlayers && commissionAmount > 0) {
+        const curBotBal = parseFloat(getSetting('bot_commission_balance', '0')) || 0;
+        setSetting('bot_commission_balance', String(roundTon(curBotBal + commissionAmount)));
+      }
 
       const winners = this.players.filter((p) => p.team === winner);
       for (const p of winners) {
         const share = winnerPot > 0 ? p.amount / winnerPot : 0;
-        const profit = roundTon(distributable * share);
+        const profit = roundTon(distributableProfit * share);
         const totalReturn = roundTon(p.amount + profit);
         p.profit = profit;
 
@@ -210,7 +262,7 @@ export class TvtEngine {
             p.amount,
             totalReturn,
             p.amount > 0 ? roundTon(totalReturn / p.amount) : 1,
-            JSON.stringify({ roundId: this.roundId, team: p.team, winningTeam: winner }),
+            JSON.stringify({ roundId: this.roundId, team: p.team, winningTeam: winner, commissionPct }),
             now
           );
         }
@@ -227,7 +279,7 @@ export class TvtEngine {
           uuidv4(),
           p.userId,
           p.amount,
-          JSON.stringify({ roundId: this.roundId, team: p.team, winningTeam: winner }),
+          JSON.stringify({ roundId: this.roundId, team: p.team, winningTeam: winner, commissionPct }),
           now
         );
       }
@@ -235,9 +287,16 @@ export class TvtEngine {
       this.payouts = winners.sort((a, b) => b.profit - a.profit);
       this.emit();
 
-      this.timer = setTimeout(() => {
-        this.startNewRound();
-      }, 4500);
+      // Tick nextRoundIn down cleanly every second before next round
+      this.timer = setInterval(() => {
+        this.nextRoundIn--;
+        if (this.nextRoundIn <= 0) {
+          if (this.timer) clearInterval(this.timer);
+          this.startNewRound();
+        } else {
+          this.emit();
+        }
+      }, 1000);
     }, 3900);
   }
 
@@ -249,6 +308,7 @@ export class TvtEngine {
     let stake = roundTon(Math.max(0, amount));
     let firstGiftName: string | undefined;
     let firstGiftIconKey: string | undefined;
+    const giftIcons: string[] = [];
 
     const tx = db.transaction(() => {
       if (inventoryIds.length > 0) {
@@ -266,6 +326,7 @@ export class TvtEngine {
           if (!row) throw new Error('Gift not available');
           db.prepare("UPDATE user_inventory SET status = 'in_game' WHERE id = ?").run(row.id);
           stake = roundTon(stake + row.price);
+          giftIcons.push(row.icon_key);
           if (!firstGiftName) {
             firstGiftName = row.name;
             firstGiftIconKey = row.icon_key;
@@ -285,6 +346,7 @@ export class TvtEngine {
     const existing = this.players.find((p) => p.userId === userId && p.team === team);
     if (existing) {
       existing.amount = roundTon(existing.amount + stake);
+      existing.giftIcons.push(...giftIcons);
       if (firstGiftName && !existing.giftName) {
         existing.giftName = firstGiftName;
         existing.giftIconKey = firstGiftIconKey;
@@ -300,9 +362,19 @@ export class TvtEngine {
         profit: 0,
         giftName: firstGiftName,
         giftIconKey: firstGiftIconKey,
+        giftIcons,
         isBot: false,
       });
     }
+
+    this.lastJoinBanner = {
+      username: user.username,
+      team,
+      amount: stake,
+      isBot: false,
+      isGift: giftIcons.length > 0,
+    };
+
     this.emit();
     return { balance: user.balance };
   }

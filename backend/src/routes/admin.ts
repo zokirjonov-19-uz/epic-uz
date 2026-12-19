@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { adminMiddleware, authMiddleware, type AuthedRequest } from '../auth/telegramAuth.js';
 import { config } from '../config.js';
 import { db, adjustUserBalance, getSetting, getUserById, roundTon, setSetting } from '../db/database.js';
+import { flushCloudBackup, getCloudDbStatus } from '../db/cloudSync.js';
 import { rebuildPaidCasePools } from '../db/seed.js';
 import { getAllCases, getAllGifts } from '../services/giftCatalog.js';
 import { getPriceSyncStatus, syncLiveGiftPrices } from '../services/priceSyncService.js';
@@ -40,6 +41,7 @@ adminRouter.get('/stats', (_req, res) => {
     totalWagered: roundTon(gameStats.totalWagered),
     totalPayout: roundTon(gameStats.totalPayout),
     houseProfit: roundTon(gameStats.totalWagered - gameStats.totalPayout),
+    botCommissionBalance: roundTon(parseFloat(getSetting('bot_commission_balance', '0')) || 0),
     settings: {
       referralCommissionPct: getSetting('referral_commission_pct', '10'),
       sellBackPct: getSetting('sell_back_pct', '95'),
@@ -47,12 +49,15 @@ adminRouter.get('/stats', (_req, res) => {
       tvtBotEnabled: getSetting('tvt_bot_enabled', 'true') !== 'false',
       tvtBotMin: getSetting('tvt_bot_min', '0.5'),
       tvtBotMax: getSetting('tvt_bot_max', '15'),
+      tvtCommissionPct: getSetting('tvt_commission_pct', '5'),
       pvpBotEnabled: getSetting('pvp_bot_enabled', 'true') !== 'false',
       pvpBotMin: getSetting('pvp_bot_min', '0.5'),
       pvpBotMax: getSetting('pvp_bot_max', '10'),
+      pvpCommissionPct: getSetting('pvp_commission_pct', '5'),
       livePriceSyncEnabled: getSetting('live_price_sync_enabled', 'true') !== 'false',
     },
     priceSync: getPriceSyncStatus(),
+    cloudDb: getCloudDbStatus(),
   });
 });
 
@@ -243,9 +248,11 @@ adminRouter.post('/settings', (req, res) => {
     tvtBotEnabled,
     tvtBotMin,
     tvtBotMax,
+    tvtCommissionPct,
     pvpBotEnabled,
     pvpBotMin,
     pvpBotMax,
+    pvpCommissionPct,
     livePriceSyncEnabled,
   } = req.body || {};
 
@@ -260,6 +267,10 @@ adminRouter.post('/settings', (req, res) => {
     setSetting('tvt_bot_min', String(roundTon(min)));
     setSetting('tvt_bot_max', String(roundTon(max)));
   }
+  if (tvtCommissionPct !== undefined) {
+    const pct = Math.max(0, Math.min(25, Number(tvtCommissionPct)));
+    if (Number.isFinite(pct)) setSetting('tvt_commission_pct', String(roundTon(pct)));
+  }
 
   if (pvpBotEnabled !== undefined) setSetting('pvp_bot_enabled', String(Boolean(pvpBotEnabled)));
   if (pvpBotMin !== undefined || pvpBotMax !== undefined) {
@@ -267,6 +278,10 @@ adminRouter.post('/settings', (req, res) => {
     const max = Math.max(min, Number(pvpBotMax ?? getSetting('pvp_bot_max', '10')) || min);
     setSetting('pvp_bot_min', String(roundTon(min)));
     setSetting('pvp_bot_max', String(roundTon(max)));
+  }
+  if (pvpCommissionPct !== undefined) {
+    const pct = Math.max(0, Math.min(25, Number(pvpCommissionPct)));
+    if (Number.isFinite(pct)) setSetting('pvp_commission_pct', String(roundTon(pct)));
   }
 
   if (livePriceSyncEnabled !== undefined) {
@@ -281,6 +296,16 @@ adminRouter.post('/prices/sync', async (_req, res) => {
   const result = await syncLiveGiftPrices();
   if (!result.ok) {
     res.status(502).json({ error: result.error || 'Live price sync failed', ...result });
+    return;
+  }
+  res.json(result);
+});
+
+// POST /api/admin/db/backup
+adminRouter.post('/db/backup', async (_req, res) => {
+  const result = await flushCloudBackup();
+  if (!result.ok) {
+    res.status(400).json({ error: result.error || 'Cloud backup failed' });
     return;
   }
   res.json(result);

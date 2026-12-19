@@ -41,12 +41,15 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
   const [tvtBotEnabled, setTvtBotEnabled] = useState(true);
   const [tvtBotMin, setTvtBotMin] = useState('0.5');
   const [tvtBotMax, setTvtBotMax] = useState('15');
+  const [tvtCommissionPct, setTvtCommissionPct] = useState('5');
   const [pvpBotEnabled, setPvpBotEnabled] = useState(true);
   const [pvpBotMin, setPvpBotMin] = useState('0.5');
   const [pvpBotMax, setPvpBotMax] = useState('10');
+  const [pvpCommissionPct, setPvpCommissionPct] = useState('5');
   const [livePriceSyncEnabled, setLivePriceSyncEnabled] = useState(true);
   const [savingBots, setSavingBots] = useState(false);
   const [syncingPrices, setSyncingPrices] = useState(false);
+  const [backingUpDb, setBackingUpDb] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newType, setNewType] = useState<'balance' | 'free_box'>('balance');
@@ -61,9 +64,11 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
           setTvtBotEnabled(Boolean(s.settings.tvtBotEnabled));
           setTvtBotMin(String(s.settings.tvtBotMin ?? '0.5'));
           setTvtBotMax(String(s.settings.tvtBotMax ?? '15'));
+          setTvtCommissionPct(String(s.settings.tvtCommissionPct ?? '5'));
           setPvpBotEnabled(Boolean(s.settings.pvpBotEnabled));
           setPvpBotMin(String(s.settings.pvpBotMin ?? '0.5'));
           setPvpBotMax(String(s.settings.pvpBotMax ?? '10'));
+          setPvpCommissionPct(String(s.settings.pvpCommissionPct ?? '5'));
           setLivePriceSyncEnabled(Boolean(s.settings.livePriceSyncEnabled));
         }
       })
@@ -86,18 +91,33 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
           tvtBotEnabled,
           tvtBotMin: parseFloat(tvtBotMin) || 0.5,
           tvtBotMax: parseFloat(tvtBotMax) || 15,
+          tvtCommissionPct: parseFloat(tvtCommissionPct) ?? 5,
           pvpBotEnabled,
           pvpBotMin: parseFloat(pvpBotMin) || 0.5,
           pvpBotMax: parseFloat(pvpBotMax) || 10,
+          pvpCommissionPct: parseFloat(pvpCommissionPct) ?? 5,
           livePriceSyncEnabled,
         }),
       });
-      onToast('Bot va narx sozlamalari saqlandi!', 'success');
+      onToast('Bot, komissiya va narx sozlamalari saqlandi!', 'success');
       loadAll();
     } catch (e: any) {
       onToast(e.message || 'Saqlashda xato', 'error');
     } finally {
       setSavingBots(false);
+    }
+  };
+
+  const triggerCloudBackup = async () => {
+    setBackingUpDb(true);
+    try {
+      const res = await apiRequest('/admin/db/backup', { method: 'POST' });
+      onToast(`Baza PostgreSQL ga saqlandi (${res.sizeKb} KB)!`, 'success');
+      loadAll();
+    } catch (e: any) {
+      onToast(e.message || 'Backup xatosi', 'error');
+    } finally {
+      setBackingUpDb(false);
     }
   };
 
@@ -290,8 +310,10 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
               </div>
             </div>
             <div className="panel">
-              <div className="small-label">Total Games Played</div>
-              <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>{stats.totalGames}</div>
+              <div className="small-label">Bot Komissiya Balansi</div>
+              <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: '#38bdf8' }}>
+                <TonIcon size={16} /> {(stats.botCommissionBalance ?? 0).toFixed(2)}
+              </div>
             </div>
             <div className="panel">
               <div className="small-label">Pending Withdrawals</div>
@@ -303,7 +325,7 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
           <div className="panel col" style={{ gap: 10 }}>
             <div className="row" style={{ gap: 8 }}>
               <Bot size={17} color="#a855f7" />
-              <span style={{ fontWeight: 800 }}>PvP &amp; Ice/Fire Bot Sozlamalari</span>
+              <span style={{ fontWeight: 800 }}>PvP &amp; Ice/Fire Bot va Komissiya</span>
             </div>
 
             {/* Ice Bot & Fire Bot */}
@@ -312,7 +334,7 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                 <div className="row" style={{ gap: 6, fontSize: 13, fontWeight: 800 }}>
                   <Snowflake size={14} color="#38bdf8" />
                   <Flame size={14} color="#fb923c" />
-                  <span>Ice Bot &amp; Fire Bot (TvT)</span>
+                  <span>Ice &amp; Fire BOT (TvT)</span>
                 </div>
                 <button
                   className="pill-stat"
@@ -322,9 +344,9 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                   {tvtBotEnabled ? 'ON' : 'OFF'}
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
                 <div>
-                  <div className="small-label" style={{ marginBottom: 4 }}>Min stake (TON)</div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Min (TON)</div>
                   <input
                     type="number"
                     step="0.1"
@@ -334,13 +356,25 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                   />
                 </div>
                 <div>
-                  <div className="small-label" style={{ marginBottom: 4 }}>Max stake (TON)</div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Max (TON)</div>
                   <input
                     type="number"
                     step="0.5"
                     className="input-field"
                     value={tvtBotMax}
                     onChange={(e) => setTvtBotMax(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Komissiya %</div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="25"
+                    className="input-field"
+                    value={tvtCommissionPct}
+                    onChange={(e) => setTvtCommissionPct(e.target.value)}
                   />
                 </div>
               </div>
@@ -361,9 +395,9 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                   {pvpBotEnabled ? 'ON' : 'OFF'}
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
                 <div>
-                  <div className="small-label" style={{ marginBottom: 4 }}>Min stake (TON)</div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Min (TON)</div>
                   <input
                     type="number"
                     step="0.1"
@@ -373,7 +407,7 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                   />
                 </div>
                 <div>
-                  <div className="small-label" style={{ marginBottom: 4 }}>Max stake (TON)</div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Max (TON)</div>
                   <input
                     type="number"
                     step="0.5"
@@ -382,12 +416,59 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                     onChange={(e) => setPvpBotMax(e.target.value)}
                   />
                 </div>
+                <div>
+                  <div className="small-label" style={{ marginBottom: 4 }}>Komissiya %</div>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="25"
+                    className="input-field"
+                    value={pvpCommissionPct}
+                    onChange={(e) => setPvpCommissionPct(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
             <button className="btn-primary" disabled={savingBots} onClick={saveBotAndPriceSettings}>
-              <Save size={15} /> {savingBots ? 'Saqlanmoqda...' : 'Bot sozlamalarini saqlash'}
+              <Save size={15} /> {savingBots ? 'Saqlanmoqda...' : 'Sozlamalarni saqlash'}
             </button>
+          </div>
+
+          {/* Cloud Database (PostgreSQL) Persistence Card */}
+          <div className="panel col" style={{ gap: 8 }}>
+            <div className="row-between">
+              <div className="row" style={{ gap: 8 }}>
+                <Shield size={16} color={stats.cloudDb?.configured ? '#4ade80' : '#fbbf24'} />
+                <span style={{ fontWeight: 800 }}>Doimiy Baza (Cloud PostgreSQL)</span>
+              </div>
+              <span
+                className="pill-stat"
+                style={{ color: stats.cloudDb?.configured ? '#4ade80' : '#fbbf24' }}
+              >
+                {stats.cloudDb?.configured ? 'Ulangan' : 'DATABASE_URL yo‘q'}
+              </span>
+            </div>
+            <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+              {stats.cloudDb?.configured ? (
+                <>
+                  Balans va giftlar har 20 soniyada PostgreSQL’ga saqlanadi (Render Free’da o‘chib ketmaydi).
+                  {stats.cloudDb.lastBackupAt > 0 && (
+                    <> • Oxirgi backup: <b>{new Date(stats.cloudDb.lastBackupAt).toLocaleTimeString()}</b> ({stats.cloudDb.lastSizeKb} KB)</>
+                  )}
+                </>
+              ) : (
+                <>
+                  Render Free’da balans va giftlar o‘chib ketmasligi uchun bepul <b>Neon.tech</b> PostgreSQL ochib, <b>DATABASE_URL</b> ni Render Environment’ga qo‘shing.
+                </>
+              )}
+            </div>
+            {stats.cloudDb?.configured && (
+              <button className="btn-primary" disabled={backingUpDb} onClick={triggerCloudBackup}>
+                <Save size={15} /> {backingUpDb ? 'Saqlanmoqda...' : 'Bazani hozir saqlash'}
+              </button>
+            )}
           </div>
 
           {/* Live Gift Price Sync (MRKT / Portals / Getgems / Fragment) */}

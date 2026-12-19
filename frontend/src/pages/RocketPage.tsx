@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Rocket } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { getSocket } from '../api/socket';
-import { GiftArtwork } from '../components/GiftArtwork';
 import { TonIcon } from '../components/TonIcon';
 import type { RocketState, UserProfile } from '../types';
 
@@ -66,82 +65,85 @@ export function RocketPage({ user, onBalanceUpdate, onToast }: RocketPageProps) 
     }
   };
 
-  const rocketTilt = state?.phase === 'flying' ? Math.min(42, (state.multiplier - 1) * 14) : 0;
-  const rocketY = state?.phase === 'flying' ? Math.min(45, (state.multiplier - 1) * 12) : 0;
-  const rocketGlow =
-    state?.rocketSkin === 'red' ? '#ef4444' : state?.rocketSkin === 'gold' ? '#f59e0b' : '#22c55e';
+  const activeModel = state?.rocketModel || {
+    id: 'classic',
+    name: 'Stellar Rocket',
+    imageUrl: '/gifts/rocket.webp',
+    glow: '#38bdf8',
+  };
+  const rocketGlow = activeModel.glow || '#38bdf8';
+  const progressRatio = state?.phase === 'flying' ? Math.min(1, Math.log(Math.max(1, state.multiplier)) / 2.2) : 0;
+  const rocketX = state?.phase === 'flying' ? -42 + progressRatio * 84 : 0;
+  const rocketY = state?.phase === 'flying' ? 24 - progressRatio * 56 : 0;
 
   return (
     <div className="col" style={{ gap: 10 }}>
-      {/* Starfield Rocket Arena matching video */}
+      {/* Starfield Rocket Arena with Flying Real Stellar Rocket Models */}
       <div
-        className="panel"
-        style={{
-          height: 215,
-          position: 'relative',
-          overflow: 'hidden',
-          background:
-            'radial-gradient(circle at 50% 60%, rgba(56,189,248,0.16), #0a0b12 72%)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        className={`panel rocket-arena-stage ${state?.phase === 'flying' ? 'is-flying' : ''} ${state?.phase === 'crashed' ? 'is-crashed' : ''}`}
       >
-        {/* Decorative star dots */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage:
-              'radial-gradient(1.5px 1.5px at 20% 25%, #fff, transparent), radial-gradient(1.5px 1.5px at 78% 30%, #93c5fd, transparent), radial-gradient(1.5px 1.5px at 45% 75%, #fff, transparent), radial-gradient(2px 2px at 84% 72%, #c4b5fd, transparent), radial-gradient(1.5px 1.5px at 14% 68%, #fff, transparent)',
-            opacity: 0.7,
-            pointerEvents: 'none',
-          }}
-        />
+        {/* Animated high-speed star warp streaks during flight */}
+        <div className="rocket-starfield" />
+        {state?.phase === 'flying' && (
+          <div className="rocket-warp-lines">
+            <span style={{ top: '18%', left: '78%', animationDelay: '0s' }} />
+            <span style={{ top: '34%', left: '90%', animationDelay: '0.22s' }} />
+            <span style={{ top: '52%', left: '84%', animationDelay: '0.45s' }} />
+            <span style={{ top: '68%', left: '72%', animationDelay: '0.15s' }} />
+            <span style={{ top: '26%', left: '54%', animationDelay: '0.35s' }} />
+            <span style={{ top: '76%', left: '88%', animationDelay: '0.58s' }} />
+          </div>
+        )}
+
+        {/* Active Stellar Rocket Collectible Model Badge */}
+        <div className="rocket-model-badge">
+          <img src={activeModel.imageUrl} alt={activeModel.name} width={16} height={16} />
+          <span>Stellar Rocket • {activeModel.name}</span>
+        </div>
 
         {state?.phase === 'countdown' && (
           <div style={{ textAlign: 'center', zIndex: 2 }}>
-            <div
-              style={{
-                width: 86,
-                height: 86,
-                borderRadius: '50%',
-                border: '4px solid #38bdf8',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 38,
-                fontWeight: 900,
-                boxShadow: '0 0 28px rgba(56,189,248,0.4)',
-                margin: '0 auto 8px',
-              }}
-            >
-              {state.countdown}
+            <div className="rocket-countdown-wrap">
+              <img
+                src={activeModel.imageUrl}
+                alt={activeModel.name}
+                width={64}
+                height={64}
+                className="rocket-idle-hover"
+                style={{ filter: `drop-shadow(0 0 18px ${rocketGlow})` }}
+              />
+              <div className="rocket-countdown-num">{state.countdown}</div>
             </div>
             <span className="small-label">Launching next flight...</span>
           </div>
         )}
 
         {state?.phase === 'flying' && (
-          <div style={{ textAlign: 'center', zIndex: 2 }}>
+          <div style={{ textAlign: 'center', zIndex: 2, position: 'relative', width: '100%' }}>
             <div
+              className="rocket-flight-vessel"
               style={{
-                transform: `translateY(${-rocketY * 0.4}px) rotate(${-rocketTilt}deg)`,
-                transition: 'transform 0.1s linear',
-                filter: `drop-shadow(0 0 22px ${rocketGlow})`,
-                marginBottom: 6,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                transform: `translate(${rocketX}px, ${rocketY}px)`,
               }}
             >
-              <GiftArtwork
-                iconKey={state.rocketSkin === 'red' ? 'flame' : state.rocketSkin === 'gold' ? 'pepe' : 'rocket'}
-                size={84}
-              />
+              <div className="rocket-thruster-wrap">
+                <div
+                  className="rocket-exhaust-flame"
+                  style={{
+                    background: `radial-gradient(ellipse at top, #ffffff 0%, #fde047 35%, ${rocketGlow} 75%, transparent 100%)`,
+                  }}
+                />
+                <img
+                  src={activeModel.imageUrl}
+                  alt={activeModel.name}
+                  width={88}
+                  height={88}
+                  className="rocket-flying-img"
+                  style={{ filter: `drop-shadow(0 0 22px ${rocketGlow})` }}
+                />
+              </div>
             </div>
-            <div style={{ fontSize: 40, fontWeight: 900, color: '#fff', textShadow: `0 0 24px ${rocketGlow}` }}>
+            <div style={{ fontSize: 40, fontWeight: 900, color: '#fff', textShadow: `0 0 24px ${rocketGlow}`, marginTop: 4 }}>
               {state.multiplier.toFixed(2)}x
             </div>
           </div>

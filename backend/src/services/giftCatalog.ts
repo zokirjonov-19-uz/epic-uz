@@ -84,26 +84,24 @@ export function getCaseWithItems(caseIdOrSlug: string): { caseData: CaseRow; ite
 }
 
 /**
- * Case composition counts (40 gifts per paid case):
- *   16 minus (40%), 8 own-price (20%), 12 normal 1.25-2.5x (30%),
- *   2 mid 2.5-5x (~4%), 1 high 5-10x (~4%), 1 jackpot 10-200x (~2%).
+ * Exact 40-gift case composition:
+ *   10 minus (<0.85x), 8 own-price (0.85-1.25x), 10 normal (1.25-2.5x),
+ *   5 mid (2.5-5x), 5 high (5-10x), 2 jackpot (10x-200x+).
  *
- * Separate balanced DROP PROBABILITIES (house-balanced ~92% RTP, scaled by case.rtp):
- *   62.0% minus, 21.0% own-price, 13.5% normal (1.25-2.5x),
- *   2.4% mid (2.5-5x), 0.85% high (5-10x), 0.25% jackpot (10-200x).
+ * House-balanced drop probabilities (~91-93% RTP, dynamically scaled by Admin case.rtp):
+ *   68.5% minus, 18.0% own-price, 10.8% normal, 1.9% mid, 0.65% high, ~3.2% EV-capped jackpot.
  */
 export const CASE_DROP_TIERS = [
-  { id: 'minus', count: 16, dropProb: 67.5, minRatio: 0, maxRatio: 0.85 },
-  { id: 'even', count: 8, dropProb: 18.5, minRatio: 0.85, maxRatio: 1.25 },
-  { id: 'normal', count: 12, dropProb: 11.2, minRatio: 1.25, maxRatio: 2.5 },
-  { id: 'mid', count: 2, dropProb: 2.0, minRatio: 2.5, maxRatio: 5.0 },
-  { id: 'high', count: 1, dropProb: 0.65, minRatio: 5.0, maxRatio: 10.0 },
-  { id: 'jackpot', count: 1, dropProb: 0.15, minRatio: 10.0, maxRatio: Number.POSITIVE_INFINITY },
+  { id: 'minus', count: 10, dropProb: 68.5, minRatio: 0, maxRatio: 0.85 },
+  { id: 'even', count: 8, dropProb: 18.0, minRatio: 0.85, maxRatio: 1.25 },
+  { id: 'normal', count: 10, dropProb: 10.8, minRatio: 1.25, maxRatio: 2.5 },
+  { id: 'mid', count: 5, dropProb: 1.9, minRatio: 2.5, maxRatio: 5.0 },
+  { id: 'high', count: 5, dropProb: 0.65, minRatio: 5.0, maxRatio: 10.0 },
+  { id: 'jackpot', count: 2, dropProb: 0.15, minRatio: 10.0, maxRatio: Number.POSITIVE_INFINITY },
 ] as const;
 
 export function pickWeightedItem(items: CaseItemWithGift[], rtp = 92, casePrice = 0): CaseItemWithGift {
   if (casePrice > 0) {
-    // Allow Admin Panel RTP slider (default 92%) to gently scale profit tiers vs minus tier
     const rtpScale = Math.max(0.55, Math.min(1.45, rtp / 92));
 
     const buckets = CASE_DROP_TIERS.map((tier) => {
@@ -113,9 +111,8 @@ export function pickWeightedItem(items: CaseItemWithGift[], rtp = 92, casePrice 
       });
       let effectiveProb: number = tier.dropProb;
       if (tier.id === 'jackpot' && entries.length > 0) {
-        // Keep jackpot EV contribution capped at ~3.5% of case price regardless of whether #1 is 20x or 1000x
         const avgRatio = entries.reduce((s, e) => s + e.gift.price / casePrice, 0) / entries.length;
-        effectiveProb = Math.min(0.25, Math.max(0.0015, (3.5 / Math.max(10, avgRatio)) * rtpScale));
+        effectiveProb = Math.min(0.22, Math.max(0.0015, (3.2 / Math.max(10, avgRatio)) * rtpScale));
       } else if (tier.id === 'minus') {
         effectiveProb = tier.dropProb / Math.sqrt(rtpScale);
       } else if (tier.id !== 'even') {
