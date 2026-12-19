@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: epic-uz
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    branch: main
+    healthCheckPath: /api/health
+    disk:
+      name: epic-uz-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: SQLITE_PATH
+        value: /var/data/epic_gift.db
+      - key: ALLOW_DEV_AUTH
+        value: "false"
+      - key: BOT_USERNAME
+        value: uz_epic_bot
+      - key: CHANNEL_USERNAME
+        value: EpickV2_uz
+      - key: SUPPORT_USERNAME
+        value: zokirjonov19
+      - key: GIFT_RELAYER_USERNAME
+        value: EpickV2
+      - key: ADMIN_TELEGRAM_IDS
+        value: "7559431670"
+      - key: TON_WALLET_ADDRESS
+        value: UQCWEbw1FhGgKM8C4CpIq31zMVP2XF2coT6P9iZ0mTLsdUsf
+      - key: TONCENTER_BASE_URL
+        value: https://toncenter.com/api/v2
+      - key: TON_NETWORK
+        value: mainnet
+      - key: DRY_RUN
+        value: "false"
+      - key: USERBOT_API_SECRET
+        generateValue: true
+      - key: BOT_TOKEN
+        sync: false
+      - key: TONCENTER_API_KEY
+        sync: false
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: TG_SESSION_STRING
+        sync: false

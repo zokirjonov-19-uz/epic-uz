@@ -126,8 +126,22 @@ export function startTelegramBot(): void {
 
   bot
     .start({
-      onStart: (botInfo) => {
+      onStart: async (botInfo) => {
         console.log(`[Bot] Started as @${botInfo.username}`);
+        if (config.publicAppUrl.startsWith('https://')) {
+          try {
+            await bot.api.setChatMenuButton({
+              menu_button: {
+                type: 'web_app',
+                text: 'Open App',
+                web_app: { url: config.publicAppUrl },
+              },
+            });
+            console.log(`[Bot] Menu Button set to ${config.publicAppUrl}`);
+          } catch (err: any) {
+            console.warn('[Bot] Could not set Menu Button:', err?.message || err);
+          }
+        }
       },
     })
     .catch((err) => {

@@ -1,0 +1,14 @@
+node_modules
+backend/node_modules
+frontend/node_modules
+backend/dist
+frontend/dist
+backend/.env
+backend/data
+userbot/.env
+userbot/.venv
+userbot/*.session*
+userbot/.auth_state.json
+userbot/__pycache__
+.git
+*.log

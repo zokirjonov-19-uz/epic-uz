@@ -66,9 +66,20 @@ io.on('connection', (socket) => {
   socket.emit('race:state', race.getState());
 });
 
-// 5. API routes
+// 5. API routes & dynamic TonConnect manifest
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', time: Date.now() });
+});
+app.get('/tonconnect-manifest.json', (req, res) => {
+  const origin =
+    config.publicAppUrl && config.publicAppUrl.startsWith('http')
+      ? config.publicAppUrl.replace(/\/$/, '')
+      : `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
+  res.json({
+    url: origin,
+    name: 'Epic Gift',
+    iconUrl: `${origin}/gifts/diamond_ring.webp`,
+  });
 });
 app.use('/api', apiRouter);
 app.use('/api/games', createGamesRouter({ rocket, pvp, tvt, race }));

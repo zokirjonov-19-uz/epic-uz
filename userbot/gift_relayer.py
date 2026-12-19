@@ -19,6 +19,7 @@ from typing import Any, Dict, Optional
 import httpx
 from dotenv import load_dotenv
 from telethon import TelegramClient, events
+from telethon.sessions import StringSession
 from telethon.tl import functions, types
 
 load_dotenv()
@@ -31,7 +32,8 @@ logger = logging.getLogger("epic-gift-userbot")
 
 TG_API_ID = int(os.getenv("TG_API_ID", "0"))
 TG_API_HASH = os.getenv("TG_API_HASH", "")
-TG_SESSION_NAME = os.getenv("TG_SESSION_NAME", "giftbackpack_relayer")
+TG_SESSION_NAME = os.getenv("TG_SESSION_NAME", "epickv2_relayer")
+TG_SESSION_STRING = os.getenv("TG_SESSION_STRING", "").strip()
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:4000").rstrip("/")
 USERBOT_API_SECRET = os.getenv("USERBOT_API_SECRET", "")
 POLL_INTERVAL = int(os.getenv("POLL_INTERVAL_SECONDS", "5"))
@@ -177,7 +179,8 @@ async def main() -> None:
         logger.error("Set TG_API_ID and TG_API_HASH in userbot/.env before running.")
         return
 
-    client = TelegramClient(TG_SESSION_NAME, TG_API_ID, TG_API_HASH)
+    session_obj = StringSession(TG_SESSION_STRING) if TG_SESSION_STRING else TG_SESSION_NAME
+    client = TelegramClient(session_obj, TG_API_ID, TG_API_HASH)
 
     @client.on(events.NewMessage(incoming=True))
     async def handle_incoming_gift(event: events.NewMessage.Event) -> None:
