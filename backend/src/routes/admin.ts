@@ -416,7 +416,15 @@ function resolveUserbotPaths() {
   const sessionBase =
     (process.env.TG_SESSION_NAME || '').trim() ||
     (fs.existsSync('/var/data') ? '/var/data/epickv2_relayer' : path.join(repoRoot, 'userbot/epickv2_relayer'));
-  return { scriptPath, pythonBin, sessionFile: `${sessionBase}.session` };
+  const cardxabarSessionBase =
+    (process.env.CARDXABAR_SESSION_NAME || '').trim() ||
+    (fs.existsSync('/var/data') ? '/var/data/cardxabar_listener' : path.join(repoRoot, 'userbot/cardxabar_listener'));
+  return {
+    scriptPath,
+    pythonBin,
+    sessionFile: `${sessionBase}.session`,
+    cardxabarSessionFile: `${cardxabarSessionBase}.session`,
+  };
 }
 
 function runUserbotWebAuth(action: 'send-code' | 'verify-code', payload: Record<string, unknown>): Promise<any> {
@@ -468,10 +476,12 @@ function runUserbotWebAuth(action: 'send-code' | 'verify-code', payload: Record<
 
 // GET /api/admin/userbot/status
 adminRouter.get('/userbot/status', (_req, res) => {
-  const { sessionFile } = resolveUserbotPaths();
+  const { sessionFile, cardxabarSessionFile } = resolveUserbotPaths();
   const apiConfigured = Boolean((process.env.TG_API_ID || '').trim() && (process.env.TG_API_HASH || '').trim());
   const hasSessionString = Boolean((process.env.TG_SESSION_STRING || '').trim());
   const hasSessionFile = fs.existsSync(sessionFile);
+  const hasCardxabarSessionString = Boolean((process.env.CARDXABAR_SESSION_STRING || '').trim());
+  const hasCardxabarSessionFile = fs.existsSync(cardxabarSessionFile);
 
   res.json({
     relayerUsername: config.giftRelayerUsername,
@@ -479,18 +489,24 @@ adminRouter.get('/userbot/status', (_req, res) => {
     hasSessionString,
     hasSessionFile,
     active: apiConfigured && (hasSessionString || hasSessionFile),
+    cardxabar: {
+      hasSessionString: hasCardxabarSessionString,
+      hasSessionFile: hasCardxabarSessionFile,
+      active: apiConfigured && (hasCardxabarSessionString || hasCardxabarSessionFile),
+    },
   });
 });
 
 // POST /api/admin/userbot/send-code
 adminRouter.post('/userbot/send-code', async (req, res) => {
   const phone = String(req.body?.phone || '').trim();
+  const target = req.body?.target === 'cardxabar' ? 'cardxabar' : 'relayer';
   if (!phone) {
     res.status(400).json({ error: 'Telefon raqamni kiriting' });
     return;
   }
   try {
-    const result = await runUserbotWebAuth('send-code', { phone });
+    const result = await runUserbotWebAuth('send-code', { phone, target });
     if (!result?.ok) {
       res.status(400).json({ error: result?.error || 'Kod yuborilmadi' });
       return;
@@ -505,12 +521,13 @@ adminRouter.post('/userbot/send-code', async (req, res) => {
 adminRouter.post('/userbot/verify-code', async (req, res) => {
   const code = String(req.body?.code || '').trim();
   const password = String(req.body?.password || '').trim();
+  const target = req.body?.target === 'cardxabar' ? 'cardxabar' : 'relayer';
   if (!code && !password) {
     res.status(400).json({ error: 'Telegram kodini kiriting' });
     return;
   }
   try {
-    const result = await runUserbotWebAuth('verify-code', { code, password });
+    const result = await runUserbotWebAuth('verify-code', { code, password, target });
     if (!result?.ok) {
       res.status(400).json({
         error: result?.error || 'Tasdiqlashda xato',

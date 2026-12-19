@@ -29,11 +29,25 @@ from telethon.sessions import StringSession
 
 load_dotenv()
 
-TEMP_SESSION_BASE = "/tmp/epickv2_web_auth"
-TEMP_STATE_FILE = Path("/tmp/epickv2_web_auth_state.json")
+def normalize_target(payload: dict) -> str:
+    t = str(payload.get("target", "relayer")).strip().lower()
+    return "cardxabar" if t == "cardxabar" else "relayer"
 
 
-def resolve_target_session_base() -> str:
+def temp_paths(target: str) -> tuple[str, Path]:
+    prefix = "cardxabar" if target == "cardxabar" else "epickv2"
+    return f"/tmp/{prefix}_web_auth", Path(f"/tmp/{prefix}_web_auth_state.json")
+
+
+def resolve_target_session_base(target: str) -> str:
+    if target == "cardxabar":
+        env_name = os.getenv("CARDXABAR_SESSION_NAME", "").strip()
+        if env_name:
+            return env_name
+        if Path("/var/data").is_dir():
+            return "/var/data/cardxabar_listener"
+        return str(Path(__file__).resolve().parent / "cardxabar_listener")
+
     env_name = os.getenv("TG_SESSION_NAME", "").strip()
     if env_name:
         return env_name
@@ -64,34 +78,38 @@ def get_api_creds() -> tuple[int, str]:
     raise RuntimeError("unreachable")
 
 
-def cleanup_temp() -> None:
+def cleanup_temp(target: str) -> None:
+    temp_base, state_file = temp_paths(target)
     for suffix in (".session", ".session-journal"):
-        p = Path(f"{TEMP_SESSION_BASE}{suffix}")
+        p = Path(f"{temp_base}{suffix}")
         if p.exists():
             p.unlink(missing_ok=True)
-    TEMP_STATE_FILE.unlink(missing_ok=True)
+    state_file.unlink(missing_ok=True)
 
 
 async def handle_send_code(payload: dict) -> None:
+    target = normalize_target(payload)
+    temp_base, state_file = temp_paths(target)
     phone = str(payload.get("phone", "")).strip()
     if not phone:
         emit({"ok": False, "error": "Telefon raqam kiritilmadi."})
 
     api_id, api_hash = get_api_creds()
-    cleanup_temp()
+    cleanup_temp(target)
 
-    client = TelegramClient(TEMP_SESSION_BASE, api_id, api_hash)
+    client = TelegramClient(temp_base, api_id, api_hash)
     try:
         await client.connect()
         sent = await client.send_code_request(phone)
-        TEMP_STATE_FILE.write_text(
-            json.dumps({"phone": phone, "phone_code_hash": sent.phone_code_hash}),
+        state_file.write_text(
+            json.dumps({"phone": phone, "phone_code_hash": sent.phone_code_hash, "target": target}),
             encoding="utf-8",
         )
         await client.disconnect()
         emit(
             {
                 "ok": True,
+                "target": target,
                 "message": f"{phone} raqamiga Telegram kodi yuborildi.",
             }
         )
@@ -107,18 +125,20 @@ async def handle_send_code(payload: dict) -> None:
 
 
 async def handle_verify_code(payload: dict) -> None:
+    target = normalize_target(payload)
+    temp_base, state_file = temp_paths(target)
     code = str(payload.get("code", "")).strip().replace(" ", "").replace("-", "")
     password = str(payload.get("password", "")).strip()
 
-    if not TEMP_STATE_FILE.exists():
+    if not state_file.exists():
         emit({"ok": False, "error": "Avval 'Kod yuborish' tugmasini bosing."})
 
-    state = json.loads(TEMP_STATE_FILE.read_text(encoding="utf-8"))
+    state = json.loads(state_file.read_text(encoding="utf-8"))
     phone = state["phone"]
     phone_code_hash = state["phone_code_hash"]
 
     api_id, api_hash = get_api_creds()
-    client = TelegramClient(TEMP_SESSION_BASE, api_id, api_hash)
+    client = TelegramClient(temp_base, api_id, api_hash)
     try:
         await client.connect()
         if not await client.is_user_authorized():
@@ -148,22 +168,23 @@ async def handle_verify_code(payload: dict) -> None:
         session_string = StringSession.save(client.session)
         await client.disconnect()
 
-        # Copy authorized session into active TG_SESSION_NAME path so start.sh picks it up immediately
-        target_base = resolve_target_session_base()
+        # Copy authorized session into active session path so start.sh picks it up immediately
+        target_base = resolve_target_session_base(target)
         target_session = Path(f"{target_base}.session")
         target_session.parent.mkdir(parents=True, exist_ok=True)
-        temp_session = Path(f"{TEMP_SESSION_BASE}.session")
+        temp_session = Path(f"{temp_base}.session")
         if temp_session.exists():
             staging = Path(f"{target_base}.session.tmp")
             shutil.copy2(temp_session, staging)
             os.chmod(staging, 0o600)
             os.replace(staging, target_session)
 
-        cleanup_temp()
+        cleanup_temp(target)
 
         emit(
             {
                 "ok": True,
+                "target": target,
                 "username": getattr(me, "username", "") or "",
                 "userId": int(me.id),
                 "sessionString": session_string,
@@ -172,7 +193,7 @@ async def handle_verify_code(payload: dict) -> None:
     except PhoneCodeInvalidError:
         emit({"ok": False, "error": "Kiritilgan kod noto'g'ri. Qayta tekshiring."})
     except PhoneCodeExpiredError:
-        cleanup_temp()
+        cleanup_temp(target)
         emit({"ok": False, "error": "Kod muddati tugagan. Yangidan 'Kod yuborish' bosing."})
     except PasswordHashInvalidError:
         emit({"ok": False, "needsPassword": True, "error": "2FA parol noto'g'ri."})

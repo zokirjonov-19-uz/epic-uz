@@ -33,7 +33,8 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [promos, setPromos] = useState<any[]>([]);
   const [userbotStatus, setUserbotStatus] = useState<any>(null);
-  const [ubPhone, setUbPhone] = useState('+2348104792386');
+  const [ubTarget, setUbTarget] = useState<'relayer' | 'cardxabar'>('cardxabar');
+  const [ubPhone, setUbPhone] = useState('+998');
   const [ubCode, setUbCode] = useState('');
   const [ubPassword, setUbPassword] = useState('');
   const [ubStep, setUbStep] = useState<'phone' | 'code' | 'done'>('phone');
@@ -183,13 +184,23 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
     }
   };
 
+  const selectUbTarget = (next: 'relayer' | 'cardxabar') => {
+    setUbTarget(next);
+    setUbStep('phone');
+    setUbCode('');
+    setUbPassword('');
+    setUbNeedsPassword(false);
+    setUbSessionString('');
+    setUbPhone(next === 'relayer' ? '+2348104792386' : '+998');
+  };
+
   const sendUserbotCode = async () => {
     if (!ubPhone.trim()) return;
     setUbBusy(true);
     try {
       const res = await apiRequest('/admin/userbot/send-code', {
         method: 'POST',
-        body: JSON.stringify({ phone: ubPhone.trim() }),
+        body: JSON.stringify({ phone: ubPhone.trim(), target: ubTarget }),
       });
       setUbStep('code');
       setUbNeedsPassword(false);
@@ -207,12 +218,15 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
     try {
       const res = await apiRequest('/admin/userbot/verify-code', {
         method: 'POST',
-        body: JSON.stringify({ code: ubCode.trim(), password: ubPassword }),
+        body: JSON.stringify({ code: ubCode.trim(), password: ubPassword, target: ubTarget }),
       });
       setUbSessionString(res.sessionString || '');
-      setUbAccountInfo(`${res.username ? '@' + res.username : 'Userbot'} (ID: ${res.userId})`);
+      setUbAccountInfo(`${res.username ? '@' + res.username : ubTarget === 'cardxabar' ? 'CardXabar' : 'Userbot'} (ID: ${res.userId})`);
       setUbStep('done');
-      onToast('Userbot muvaffaqiyatli ulandi!', 'success');
+      onToast(
+        ubTarget === 'cardxabar' ? 'CardXabar Read-Only sessiya ulandi!' : 'Userbot muvaffaqiyatli ulandi!',
+        'success'
+      );
       loadAll();
     } catch (e: any) {
       if (String(e.message || '').toLowerCase().includes('2fa') || String(e.message || '').toLowerCase().includes('parol')) {
@@ -226,16 +240,17 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
 
   const copySessionString = async () => {
     if (!ubSessionString) return;
+    const envName = ubTarget === 'cardxabar' ? 'CARDXABAR_SESSION_STRING' : 'TG_SESSION_STRING';
     try {
       await navigator.clipboard.writeText(ubSessionString);
-      onToast('TG_SESSION_STRING nusxalandi!', 'success');
+      onToast(`${envName} nusxalandi!`, 'success');
     } catch {
       const el = document.getElementById('ub-session-box') as HTMLTextAreaElement | null;
       if (el) {
         el.focus();
         el.select();
         document.execCommand('copy');
-        onToast('TG_SESSION_STRING nusxalandi!', 'success');
+        onToast(`${envName} nusxalandi!`, 'success');
       }
     }
   };
@@ -863,11 +878,36 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                   {userbotStatus?.hasSessionString ? 'Saqlangan' : 'Saqlanmagan'}
                 </span>
               </div>
+            </div>
+          </div>
+
+          <div className="panel col" style={{ gap: 8 }}>
+            <div className="row-between">
+              <div className="row" style={{ gap: 8 }}>
+                <CreditCard size={18} color="#4ade80" />
+                <span style={{ fontWeight: 800 }}>CardXabar Read-Only (UZS)</span>
+              </div>
+              <span
+                className="pill-stat"
+                style={{
+                  color: userbotStatus?.cardxabar?.active ? '#4ade80' : '#fbbf24',
+                  gap: 4,
+                }}
+              >
+                {userbotStatus?.cardxabar?.active ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
+                {userbotStatus?.cardxabar?.active ? 'Faol (24/7)' : 'Ulanmagan'}
+              </span>
+            </div>
+
+            <div className="col" style={{ gap: 5, fontSize: 12 }}>
               <div className="row-between">
-                <span className="muted">Aktiv sessiya fayli</span>
-                <span style={{ fontWeight: 700, color: userbotStatus?.hasSessionFile ? '#4ade80' : '#94a3b8' }}>
-                  {userbotStatus?.hasSessionFile ? 'Bor' : "Yo'q"}
+                <span className="muted">CARDXABAR_SESSION_STRING (Render Env)</span>
+                <span style={{ fontWeight: 700, color: userbotStatus?.cardxabar?.hasSessionString ? '#4ade80' : '#fbbf24' }}>
+                  {userbotStatus?.cardxabar?.hasSessionString ? 'Saqlangan' : 'Saqlanmagan'}
                 </span>
+              </div>
+              <div className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
+                Faqat <b>@CardXabarBot</b> va <b>@HUMOcardbot</b> xabarlarini o‘qiydi. Hech kimga yozmaydi va boshqa chatlarga tegmaydi.
               </div>
             </div>
           </div>
@@ -875,19 +915,52 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
           <div className="panel col" style={{ gap: 10 }}>
             <div className="row" style={{ gap: 8 }}>
               <KeyRound size={16} color="#a855f7" />
-              <div style={{ fontWeight: 800 }}>Userbot Login va Session olish</div>
+              <div style={{ fontWeight: 800 }}>Session olish (Login)</div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                className="btn-primary"
+                style={{
+                  background: ubTarget === 'cardxabar' ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 'rgba(255,255,255,0.06)',
+                  fontSize: 12,
+                  padding: '8px 6px',
+                }}
+                onClick={() => selectUbTarget('cardxabar')}
+              >
+                <CreditCard size={14} /> CardXabar (UZS)
+              </button>
+              <button
+                className="btn-primary"
+                style={{
+                  background: ubTarget === 'relayer' ? 'linear-gradient(135deg, #7c3aed, #a855f7)' : 'rgba(255,255,255,0.06)',
+                  fontSize: 12,
+                  padding: '8px 6px',
+                }}
+                onClick={() => selectUbTarget('relayer')}
+              >
+                <Bot size={14} /> @EpickV2 Relayer
+              </button>
             </div>
 
             {ubStep === 'phone' && (
               <>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
-                  Render Free’da Shell yo‘qligi sababli shu yerdan <b>@EpickV2</b> ga kirib, <b>TG_SESSION_STRING</b> kodini olishingiz mumkin.
+                  {ubTarget === 'cardxabar' ? (
+                    <>
+                      <b>@CardXabarBot</b> ulangan Telegram raqamingizni kiriting. Olingan <b>CARDXABAR_SESSION_STRING</b> ni Render Environment'ga saqlaganingizdan so‘ng UZS to‘lovlar 24/7 avtomatik tasdiqlanadi.
+                    </>
+                  ) : (
+                    <>
+                      <b>@EpickV2</b> akkauntiga kirib, <b>TG_SESSION_STRING</b> kodini olishingiz mumkin.
+                    </>
+                  )}
                 </div>
                 <input
                   className="input-field"
                   value={ubPhone}
                   onChange={(e) => setUbPhone(e.target.value)}
-                  placeholder="+2348104792386"
+                  placeholder={ubTarget === 'cardxabar' ? '+998901234567' : '+2348104792386'}
                 />
                 <button
                   className="btn-primary"
@@ -942,7 +1015,8 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                   <CheckCircle2 size={16} /> Ulandi: {ubAccountInfo}
                 </div>
                 <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
-                  `@EpickV2` 5–10 soniyada ishga tushadi. Render Free’da server qayta ishga tushganda o‘chib ketmasligi uchun quyidagi kodni nusxalab Render &rarr; <b>Environment</b> &rarr; <b>TG_SESSION_STRING</b> ga qo‘shib saqlang:
+                  Hozirning o‘zida 5–10 soniyada ishga tushadi. Server qayta yuklanganda o‘chib ketmasligi uchun quyidagi kodni nusxalab Render &rarr; <b>Environment</b> &rarr;{' '}
+                  <b>{ubTarget === 'cardxabar' ? 'CARDXABAR_SESSION_STRING' : 'TG_SESSION_STRING'}</b> ga qo‘shib saqlang:
                 </div>
                 <textarea
                   id="ub-session-box"
@@ -954,7 +1028,7 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
                 />
                 <div className="row" style={{ gap: 8 }}>
                   <button className="btn-primary" onClick={copySessionString}>
-                    <Copy size={15} /> TG_SESSION_STRING nusxalash
+                    <Copy size={15} /> {ubTarget === 'cardxabar' ? 'CARDXABAR_SESSION_STRING' : 'TG_SESSION_STRING'} nusxalash
                   </button>
                   <button
                     className="btn-primary"
