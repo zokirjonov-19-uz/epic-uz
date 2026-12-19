@@ -72,6 +72,8 @@ export function HomePage({ cases, onNavigate }: HomePageProps) {
         {cases.map((c) => {
           const isFree24 = c.id === 'free24';
           const isFree = c.id === 'free';
+          const isBlackCase = c.id === 'black';
+          const isOnyxCase = c.id === 'onyx_black';
           const badgeClass =
             c.badge === 'NEW'
               ? 'badge-new'
@@ -83,7 +85,11 @@ export function HomePage({ cases, onNavigate }: HomePageProps) {
                     ? 'badge-free'
                     : c.badge === 'FARM'
                       ? 'badge-farm'
-                      : 'badge-new';
+                      : c.badge === 'BLACK'
+                        ? 'badge-black'
+                        : c.badge === 'ONYX'
+                          ? 'badge-onyx'
+                          : 'badge-new';
 
           const pillClass = isFree24
             ? 'price-pill price-pill-gold'
@@ -97,9 +103,9 @@ export function HomePage({ cases, onNavigate }: HomePageProps) {
             <button
               key={c.id}
               id={`case-card-${c.id}`}
-              className={`case-card ${isFree24 ? 'case-card-free24' : isFree ? 'case-card-free' : ''}`}
+              className={`case-card ${isFree24 ? 'case-card-free24' : isFree ? 'case-card-free' : isBlackCase ? 'case-card-black' : isOnyxCase ? 'case-card-onyx' : ''}`}
               style={
-                !isFree24 && !isFree
+                !isFree24 && !isFree && !isBlackCase && !isOnyxCase
                   ? {
                       background: `radial-gradient(circle at 50% 24%, ${c.accent_color}30, #151622 72%)`,
                     }

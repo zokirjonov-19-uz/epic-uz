@@ -147,11 +147,15 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
           {items.map((item) => {
             const isSel = selected.includes(item.id);
             const pending = item.status === 'withdraw_pending';
+            const isBlack = item.skin === 'Black';
+            const isOnyx = item.skin === 'Onyx Black';
+            const bdClass = isBlack ? 'backdrop-black' : isOnyx ? 'backdrop-onyx' : '';
+            const pillClass = isBlack ? 'pill-black' : isOnyx ? 'pill-onyx' : '';
             return (
               <div
                 key={item.id}
-                className={`gift-card rarity-${item.rarity} ${isSel ? 'selected' : ''}`}
-                style={{ background: item.bg_color, cursor: pending ? 'default' : 'pointer' }}
+                className={`gift-card rarity-${item.rarity} ${bdClass} ${isSel ? 'selected' : ''}`}
+                style={{ ...(bdClass ? {} : { background: item.bg_color }), cursor: pending ? 'default' : 'pointer' }}
                 onClick={() => !pending && toggleSelect(item.id)}
               >
                 <span className="gift-price-tag">
@@ -159,7 +163,7 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
                 </span>
                 <GiftArtwork iconKey={item.icon_key} size={58} />
                 <span className="gift-name">{item.name}</span>
-                <span className="gift-skin-pill">{pending ? 'Withdrawing...' : item.skin}</span>
+                <span className={`gift-skin-pill ${pillClass}`}>{pending ? 'Withdrawing...' : item.skin}</span>
                 {!pending && (
                   <div className="row" style={{ width: '100%', marginTop: 4, gap: 5 }} onClick={(e) => e.stopPropagation()}>
                     <button

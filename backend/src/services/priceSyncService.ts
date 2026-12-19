@@ -8,6 +8,11 @@ export interface LiveFloorEntry {
   source: string;
 }
 
+export interface BackdropFloorEntry {
+  black: number | null;
+  onyx: number | null;
+}
+
 export interface PriceSyncResult {
   ok: boolean;
   updatedCount: number;
@@ -26,7 +31,6 @@ function normalizeGiftKey(raw: string): string {
     .toLowerCase()
     .replace(/[’'`"-]/g, '')
     .replace(/[^a-z0-9]/g, '');
-  // Normalize common English plural endings used by marketplaces (e.g. Precious Peaches -> preciouspeach)
   if (cleaned.endsWith('ches') || cleaned.endsWith('shes') || cleaned.endsWith('xes')) {
     return cleaned.slice(0, -2);
   }
@@ -46,7 +50,7 @@ function parseNumber(raw: string): number {
 
 /**
  * Fetches live Telegram NFT Gift floor prices from tggifts.com/floors,
- * which consolidates real-time floors from MRKT, Portals, Getgems, Tonnel & Fragment.
+ * consolidating MRKT, Portals, Getgems, Tonnel & Fragment live market floors.
  */
 async function fetchLiveFloors(): Promise<Map<string, LiveFloorEntry>> {
   const controller = new AbortController();
@@ -65,7 +69,7 @@ async function fetchLiveFloors(): Promise<Map<string, LiveFloorEntry>> {
     const html = await resp.text();
     const map = new Map<string, LiveFloorEntry>();
 
-    // 1. Parse main Fragment live floors table (100+ collections)
+    // 1. Parse main Fragment live floors table (120+ collections)
     const fragRegex =
       /href="\/c\/([^"]+)"[^>]*>(?:<img[^>]+>)?([^<]+)<\/a><\/td><td[^>]*data-l="Floor \(Fragment\)"[^>]*>([0-9,.]+)/gi;
     let m: RegExpExecArray | null;
@@ -110,24 +114,83 @@ async function fetchLiveFloors(): Promise<Map<string, LiveFloorEntry>> {
   }
 }
 
+/**
+ * Fetches live Black & Onyx Black backdrop floor prices for a collection slug
+ * from tggifts.com/c/<slug> (Fragment / MRKT / Portals backdrop index).
+ */
+async function fetchCollectionBackdropFloors(slug: string): Promise<BackdropFloorEntry> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5500);
+  try {
+    const resp = await fetch(`https://tggifts.com/c/${slug}`, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EpicV2PriceSync/1.0)' },
+    });
+    if (!resp.ok) return { black: null, onyx: null };
+    const html = await resp.text();
+    const blackMatch = html.match(/>Black<\/span><\/td><td>[^<]+<\/td><td>(?:<a[^>]+>)?([0-9,.]+)/i);
+    const onyxMatch = html.match(/>Onyx Black<\/span><\/td><td>[^<]+<\/td><td>(?:<a[^>]+>)?([0-9,.]+)/i);
+    return {
+      black: blackMatch ? parseNumber(blackMatch[1]) || null : null,
+      onyx: onyxMatch ? parseNumber(onyxMatch[1]) || null : null,
+    };
+  } catch {
+    return { black: null, onyx: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const BACKDROP_PRIORITY_SLUGS = [
+  'plushpepe', 'resistancedog', 'durovscap', 'preciouspeach', 'perfumebottle',
+  'lootbag', 'scaredcat', 'heroichelmet', 'astralshard', 'minioscar',
+  'kissedfrog', 'eternalrose', 'diamondring', 'signetring', 'toybear',
+  'crystalball', 'jinglebells', 'tophat', 'madpumpkin', 'lovecandle',
+  'witchhat', 'santahat', 'lunarsnake', 'lolpop', 'candycane',
+  'evilEye', 'hexpot', 'voodoodoll', 'swagbag', 'swisswatch',
+].map((s) => s.toLowerCase());
+
+async function fetchLiveBackdropMap(): Promise<Map<string, BackdropFloorEntry>> {
+  const result = new Map<string, BackdropFloorEntry>();
+  const batchSize = 6;
+  for (let i = 0; i < BACKDROP_PRIORITY_SLUGS.length; i += batchSize) {
+    const slice = BACKDROP_PRIORITY_SLUGS.slice(i, i + batchSize);
+    const entries = await Promise.all(
+      slice.map(async (slug) => ({ slug, data: await fetchCollectionBackdropFloors(slug) }))
+    );
+    for (const { slug, data } of entries) {
+      if (data.black || data.onyx) {
+        result.set(normalizeGiftKey(slug), data);
+      }
+    }
+  }
+  return result;
+}
+
 export async function syncLiveGiftPrices(): Promise<PriceSyncResult> {
   const syncedAt = Date.now();
   try {
-    const floors = await fetchLiveFloors();
+    const [floors, backdropFloors] = await Promise.all([
+      fetchLiveFloors(),
+      fetchLiveBackdropMap(),
+    ]);
+
     if (floors.size === 0) {
       throw new Error('Live floor feed returned 0 collections');
     }
 
+    // Only update regular catalog gifts & dedicated Black/Onyx backdrop gifts;
+    // themed_<caseId>_* slots are automatically recalibrated in rebuildPaidCasePools().
     const gifts = db
-      .prepare('SELECT * FROM gifts WHERE is_balance_reward = 0')
+      .prepare("SELECT * FROM gifts WHERE is_balance_reward = 0 AND id NOT LIKE 'themed_%'")
       .all() as GiftRow[];
 
     const sources: Record<string, number> = {};
     let updatedCount = 0;
 
-    // Group by base normalized name so rare named skins keep a slight premium over base floor
     const nameGroups = new Map<string, GiftRow[]>();
     for (const g of gifts) {
+      if (g.skin === 'Black' || g.skin === 'Onyx Black') continue;
       const key = normalizeGiftKey(g.name);
       const list = nameGroups.get(key) || [];
       list.push(g);
@@ -141,12 +204,53 @@ export async function syncLiveGiftPrices(): Promise<PriceSyncResult> {
         const keyByName = normalizeGiftKey(g.name);
         const keyBySlug = normalizeGiftKey(g.slug);
         const hit = floors.get(keyByName) || floors.get(keyBySlug);
+        const bdHit = backdropFloors.get(keyByName) || backdropFloors.get(keyBySlug);
+
+        // Dedicated Black backdrop gift
+        if (g.skin === 'Black') {
+          let nextPrice: number | null = null;
+          if (bdHit?.black) {
+            nextPrice = bdHit.black;
+            sources['BlackMarket'] = (sources['BlackMarket'] || 0) + 1;
+          } else if (hit) {
+            // Market-indexed Black backdrop premium (~3.4x live regular floor)
+            nextPrice = hit.price * 3.4;
+          }
+          if (nextPrice !== null) {
+            const rounded = Math.max(0.5, roundTon(nextPrice));
+            if (Math.abs(rounded - g.price) >= 0.01) {
+              updateStmt.run(rounded, g.id);
+              updatedCount++;
+            }
+          }
+          continue;
+        }
+
+        // Dedicated Onyx Black backdrop gift
+        if (g.skin === 'Onyx Black') {
+          let nextPrice: number | null = null;
+          if (bdHit?.onyx) {
+            nextPrice = bdHit.onyx;
+            sources['OnyxMarket'] = (sources['OnyxMarket'] || 0) + 1;
+          } else if (hit) {
+            // Market-indexed Onyx Black backdrop premium (~2.1x live regular floor)
+            nextPrice = hit.price * 2.1;
+          }
+          if (nextPrice !== null) {
+            const rounded = Math.max(0.5, roundTon(nextPrice));
+            if (Math.abs(rounded - g.price) >= 0.01) {
+              updateStmt.run(rounded, g.id);
+              updatedCount++;
+            }
+          }
+          continue;
+        }
+
         if (!hit) continue;
 
         let nextPrice = hit.price;
         const siblings = nameGroups.get(keyByName) || [];
         if (siblings.length > 1 && g.skin.toLowerCase() !== 'random') {
-          // Keep variant differentiation: higher-tier skins sit 12%-35% above floor
           const sorted = [...siblings].sort((a, b) => a.price - b.price);
           const idx = sorted.findIndex((s) => s.id === g.id);
           if (idx > 0) {
@@ -178,7 +282,7 @@ export async function syncLiveGiftPrices(): Promise<PriceSyncResult> {
     }
 
     console.log(
-      `[PriceSync] Updated ${updatedCount} gift prices from live markets:`,
+      `[PriceSync] Updated ${updatedCount} gift prices (incl. Black/Onyx backdrops):`,
       JSON.stringify(sources)
     );
 
@@ -224,7 +328,6 @@ export function startLivePriceSync(io: Server, onPricesChanged?: () => void): vo
   ioRef = io;
   onPricesChangedCb = onPricesChanged || null;
 
-  // Initial sync shortly after server boot
   setTimeout(() => {
     if (getSetting('live_price_sync_enabled', 'true') !== 'false') {
       void syncLiveGiftPrices();
@@ -232,7 +335,6 @@ export function startLivePriceSync(io: Server, onPricesChanged?: () => void): vo
   }, 3500);
 
   if (syncInterval) clearInterval(syncInterval);
-  // Refresh live MRKT / Portals / Getgems / Fragment floor prices every 15 minutes
   syncInterval = setInterval(() => {
     if (getSetting('live_price_sync_enabled', 'true') !== 'false') {
       void syncLiveGiftPrices();

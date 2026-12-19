@@ -1,5 +1,6 @@
-import { db, getSetting, initSchema, setSetting, type CaseRow, type GiftRow } from './database.js';
+import { db, getSetting, initSchema, roundTon, setSetting, type CaseRow, type GiftRow } from './database.js';
 import { config } from '../config.js';
+import { BLACK_BG, CASE_THEMES, ONYX_BG, REAL_GIFT_ICONS, type RealIconDef } from './caseThemes.js';
 
 interface SeedGift {
   id: string;
@@ -138,21 +139,21 @@ export const SEED_GIFTS: SeedGift[] = [
 ];
 
 export const SEED_CASES: SeedCase[] = [
-  // Exact 28 boxes seen on the Home page in epic_small.mp4!
+  // 28 themed boxes including dedicated Black, Onyx Black, Pepe, Winter, Hell, Heaven & more
   { id: 'free24', slug: 'free24', name: 'Free 24h', price: 0, badge: 'FREE24', accent_color: '#f59e0b', icon_key: 'free24', sort_order: 1, rtp: 100 },
   { id: 'free', slug: 'free', name: 'Free', price: 0, badge: 'FREE', accent_color: '#a855f7', icon_key: 'free', sort_order: 2, rtp: 100 },
   { id: 'farm', slug: 'farm', name: 'Farm', price: 0.1, badge: 'FARM', accent_color: '#22c55e', icon_key: 'farm', sort_order: 3, rtp: 92 },
   { id: 'winter', slug: 'winter', name: 'Winter', price: 3.5, badge: 'LIMITED', accent_color: '#38bdf8', icon_key: 'winter', sort_order: 4, rtp: 92 },
-  { id: 'hell', slug: 'hell', name: 'Hell', price: 10, badge: 'NEW', accent_color: '#ef4444', icon_key: 'hell', sort_order: 5, rtp: 93 },
-  { id: 'heaven', slug: 'heaven', name: 'Heaven', price: 10, badge: 'NEW', accent_color: '#60a5fa', icon_key: 'heaven', sort_order: 6, rtp: 93 },
-  { id: 'movie', slug: 'movie', name: 'Movie', price: 4, badge: '', accent_color: '#f59e0b', icon_key: 'movie', sort_order: 7, rtp: 92 },
-  { id: 'telegram', slug: 'telegram', name: 'Telegram', price: 5, badge: '', accent_color: '#3b82f6', icon_key: 'telegram', sort_order: 8, rtp: 92 },
-  { id: 'space', slug: 'space', name: 'Space', price: 6, badge: '', accent_color: '#8b5cf6', icon_key: 'space', sort_order: 9, rtp: 92 },
-  { id: 'adult18', slug: '18-plus', name: '18+', price: 7, badge: '', accent_color: '#ec4899', icon_key: 'adult18', sort_order: 10, rtp: 92 },
-  { id: 'money', slug: 'money', name: 'Money', price: 8, badge: '', accent_color: '#10b981', icon_key: 'money', sort_order: 11, rtp: 92 },
-  { id: 'pepe', slug: 'pepe', name: 'Pepe', price: 10, badge: '', accent_color: '#4ade80', icon_key: 'pepe', sort_order: 12, rtp: 93 },
-  { id: 'black', slug: 'black', name: 'Black', price: 20, badge: '', accent_color: '#6366f1', icon_key: 'black', sort_order: 13, rtp: 93 },
-  { id: 'onyx_black', slug: 'onyx-black', name: 'Onyx Black', price: 5, badge: '', accent_color: '#94a3b8', icon_key: 'onyx_black', sort_order: 14, rtp: 92 },
+  { id: 'black', slug: 'black', name: 'Black', price: 25, badge: 'BLACK', accent_color: '#e2e8f0', icon_key: 'black', sort_order: 5, rtp: 93 },
+  { id: 'onyx_black', slug: 'onyx-black', name: 'Onyx Black', price: 12, badge: 'ONYX', accent_color: '#94a3b8', icon_key: 'onyx_black', sort_order: 6, rtp: 93 },
+  { id: 'pepe', slug: 'pepe', name: 'Pepe', price: 10, badge: 'PEPE', accent_color: '#4ade80', icon_key: 'pepe', sort_order: 7, rtp: 93 },
+  { id: 'hell', slug: 'hell', name: 'Hell', price: 10, badge: 'NEW', accent_color: '#ef4444', icon_key: 'hell', sort_order: 8, rtp: 93 },
+  { id: 'heaven', slug: 'heaven', name: 'Heaven', price: 10, badge: 'NEW', accent_color: '#60a5fa', icon_key: 'heaven', sort_order: 9, rtp: 93 },
+  { id: 'movie', slug: 'movie', name: 'Movie', price: 4, badge: '', accent_color: '#f59e0b', icon_key: 'movie', sort_order: 10, rtp: 92 },
+  { id: 'telegram', slug: 'telegram', name: 'Telegram', price: 5, badge: '', accent_color: '#3b82f6', icon_key: 'telegram', sort_order: 11, rtp: 92 },
+  { id: 'space', slug: 'space', name: 'Space', price: 6, badge: '', accent_color: '#8b5cf6', icon_key: 'space', sort_order: 12, rtp: 92 },
+  { id: 'adult18', slug: '18-plus', name: '18+', price: 7, badge: '', accent_color: '#ec4899', icon_key: 'adult18', sort_order: 13, rtp: 92 },
+  { id: 'money', slug: 'money', name: 'Money', price: 8, badge: '', accent_color: '#10b981', icon_key: 'money', sort_order: 14, rtp: 92 },
   { id: 'arm', slug: 'arm', name: 'Arm', price: 2, badge: '', accent_color: '#8b5cf6', icon_key: 'arm', sort_order: 15, rtp: 92 },
   { id: 'heart', slug: 'heart', name: 'Heart', price: 3, badge: '', accent_color: '#f43f5e', icon_key: 'heart', sort_order: 16, rtp: 92 },
   { id: 'oscar', slug: 'oscar', name: 'Oscar', price: 4, badge: '', accent_color: '#eab308', icon_key: 'oscar', sort_order: 17, rtp: 92 },
@@ -241,91 +242,232 @@ function buildCaseItems(caseDef: SeedCase): Array<{ gift_id: string; weight: num
     ];
   }
 
-  return buildTieredPoolForPrice(caseDef.price, SEED_GIFTS as unknown as GiftRow[]);
-}
-
-const PAID_CASE_TIERS = [
-  { prob: 40, minRatio: 0.08, maxRatio: 0.85, maxItems: 5 },
-  { prob: 20, minRatio: 0.85, maxRatio: 1.25, maxItems: 3 },
-  { prob: 30, minRatio: 1.25, maxRatio: 2.5, maxItems: 4 },
-  { prob: 4, minRatio: 2.5, maxRatio: 5.0, maxItems: 3 },
-  { prob: 4, minRatio: 5.0, maxRatio: 10.0, maxItems: 3 },
-  { prob: 2, minRatio: 10.0, maxRatio: 200.01, maxItems: 4 },
-] as const;
-
-function buildTieredPoolForPrice(casePrice: number, allGifts: GiftRow[]): Array<{ gift_id: string; weight: number }> {
-  const p = Math.max(0.1, casePrice);
-  const nftGifts = allGifts.filter((g) => !g.is_balance_reward);
-  const balGifts = allGifts.filter((g) => Boolean(g.is_balance_reward));
-  const used = new Set<string>();
-  const result: Array<{ gift_id: string; weight: number }> = [];
-
-  for (const tier of PAID_CASE_TIERS) {
-    let inTier = nftGifts
-      .filter((g) => {
-        if (used.has(g.id)) return false;
-        const ratio = g.price / p;
-        return ratio >= tier.minRatio && ratio < tier.maxRatio;
-      })
-      .sort((a, b) => a.price - b.price);
-
-    // If live NFT floors are above this tier (e.g. Farm 0.1 or Winter 3.5), fill the tier with TON balance rewards
-    if (inTier.length === 0) {
-      inTier = balGifts
-        .filter((g) => {
-          if (used.has(g.id)) return false;
-          const ratio = g.price / p;
-          return ratio >= tier.minRatio && ratio < tier.maxRatio;
-        })
-        .sort((a, b) => a.price - b.price);
-    }
-
-    let chosen: GiftRow[] = [];
-    if (inTier.length <= tier.maxItems) {
-      chosen = inTier;
-    } else {
-      const step = (inTier.length - 1) / (tier.maxItems - 1);
-      for (let i = 0; i < tier.maxItems; i++) {
-        const g = inTier[Math.round(i * step)];
-        if (g && !chosen.includes(g)) chosen.push(g);
-      }
-    }
-
-    if (chosen.length > 0) {
-      const perItemWeight = Math.round((tier.prob / chosen.length) * 100) / 100;
-      for (const g of chosen) {
-        used.add(g.id);
-        result.push({ gift_id: g.id, weight: Math.max(0.05, perItemWeight) });
-      }
-    }
-  }
-
-  return result;
+  return [];
 }
 
 /**
- * Rebuilds case_items for every paid case (price > 0) using CURRENT live gift prices
- * so all 6 drop tiers (40% minus, 20% own price, 30% 1.25-2.5x, 4% 2.5-5x, 4% 5-10x, 2% 10-200x)
- * stay accurately populated even as live market prices move.
+ * Exact 40-gift composition per paid case (matching user's 40/20/30/4/4/2% count ratio):
+ *   16 minus (40%) + 8 own price (20%) + 12 normal (30%) + 2 mid (5%) + 1 high (2.5%) + 1 jackpot (2.5%) = 40 gifts
+ * Drop probabilities are kept separately balanced (~92% RTP) in giftCatalog.ts.
+ */
+const FORTY_GIFT_TIERS = [
+  { id: 'jackpot', count: 1, dropProb: 0.25, minRatio: 10.0, maxRatio: Number.POSITIVE_INFINITY, synthMin: 14.0, synthMax: 65.0, rarity: 'mythic' },
+  { id: 'high', count: 1, dropProb: 0.85, minRatio: 5.0, maxRatio: 10.0, synthMin: 5.5, synthMax: 9.2, rarity: 'legendary' },
+  { id: 'mid', count: 2, dropProb: 2.4, minRatio: 2.5, maxRatio: 5.0, synthMin: 2.8, synthMax: 4.7, rarity: 'epic' },
+  { id: 'normal', count: 12, dropProb: 13.5, minRatio: 1.25, maxRatio: 2.5, synthMin: 1.3, synthMax: 2.42, rarity: 'rare' },
+  { id: 'even', count: 8, dropProb: 21.0, minRatio: 0.85, maxRatio: 1.25, synthMin: 0.87, synthMax: 1.22, rarity: 'uncommon' },
+  { id: 'minus', count: 16, dropProb: 62.0, minRatio: 0.05, maxRatio: 0.85, synthMin: 0.18, synthMax: 0.82, rarity: 'common' },
+] as const;
+
+const ICON_BY_KEY = new Map<string, RealIconDef>(REAL_GIFT_ICONS.map((d) => [d.iconKey, d]));
+
+function seedBackdropGifts(): void {
+  const upsert = db.prepare(`
+    INSERT OR IGNORE INTO gifts (id, slug, name, skin, price, rarity, bg_color, icon_key, is_balance_reward, balance_amount)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)
+  `);
+  const baseByIcon = new Map<string, number>();
+  for (const g of SEED_GIFTS) {
+    if (!g.is_balance_reward && !baseByIcon.has(g.icon_key)) {
+      baseByIcon.set(g.icon_key, g.price);
+    }
+  }
+
+  db.transaction(() => {
+    for (const def of REAL_GIFT_ICONS) {
+      const base = baseByIcon.get(def.iconKey) || 12;
+      const blackPrice = Math.max(2.0, roundTon(base * 3.4));
+      const onyxPrice = Math.max(1.2, roundTon(base * 2.1));
+      const bRarity = blackPrice >= 500 ? 'mythic' : blackPrice >= 180 ? 'legendary' : blackPrice >= 60 ? 'epic' : blackPrice >= 25 ? 'rare' : 'uncommon';
+      const oRarity = onyxPrice >= 350 ? 'mythic' : onyxPrice >= 120 ? 'legendary' : onyxPrice >= 40 ? 'epic' : onyxPrice >= 14 ? 'rare' : 'uncommon';
+
+      upsert.run(`black_${def.iconKey}`, def.slug, def.name, 'Black', blackPrice, bRarity, BLACK_BG, def.iconKey);
+      upsert.run(`onyx_${def.iconKey}`, def.slug, def.name, 'Onyx Black', onyxPrice, oRarity, ONYX_BG, def.iconKey);
+    }
+  })();
+}
+
+/**
+ * Rebuilds every paid case (26 cases) to contain EXACTLY 40 distinct themed gifts:
+ *   16 minus (40%) + 8 own-price (20%) + 12 normal 1.25-2.5x (30%) + 2 mid 2.5-5x + 1 high 5-10x + 1 signature jackpot (10x+)
+ * Black and Onyx Black cases exclusively contain 40 diverse gifts with Black (#070709) and Onyx Black (#141722) backdrops.
  */
 export function rebuildPaidCasePools(): void {
+  seedBackdropGifts();
+
   const allGifts = db.prepare('SELECT * FROM gifts').all() as GiftRow[];
   const paidCases = db.prepare('SELECT * FROM cases WHERE price > 0').all() as CaseRow[];
   if (allGifts.length === 0 || paidCases.length === 0) return;
 
   const delItems = db.prepare('DELETE FROM case_items WHERE case_id = ?');
   const insItem = db.prepare('INSERT INTO case_items (case_id, gift_id, weight) VALUES (?, ?, ?)');
+  const upsertThemedGift = db.prepare(`
+    INSERT INTO gifts (id, slug, name, skin, price, rarity, bg_color, icon_key, is_balance_reward, balance_amount)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      skin = excluded.skin,
+      price = excluded.price,
+      rarity = excluded.rarity,
+      bg_color = excluded.bg_color,
+      icon_key = excluded.icon_key
+  `);
+
+  const giftById = new Map(allGifts.map((g) => [g.id, g]));
+  const regularLiveNfts = allGifts.filter(
+    (g) => !g.is_balance_reward && g.skin !== 'Black' && g.skin !== 'Onyx Black' && !g.id.startsWith('themed_')
+  );
+  const blackLiveNfts = allGifts.filter((g) => g.skin === 'Black' && !g.id.startsWith('themed_'));
+  const onyxLiveNfts = allGifts.filter((g) => g.skin === 'Onyx Black' && !g.id.startsWith('themed_'));
 
   const tx = db.transaction(() => {
     for (const c of paidCases) {
-      const pool = buildTieredPoolForPrice(c.price, allGifts);
-      if (pool.length === 0) continue;
+      const p = Math.max(0.1, c.price);
+      const theme = CASE_THEMES[c.id] || {
+        heroGiftId: 'plush_pepe_gold',
+        heroIcon: 'pepe',
+        themeLabel: c.name,
+        bgColor: '#1b2438',
+        skins: [c.name, `${c.name} Rare`, `${c.name} Classic`],
+        preferredIcons: REAL_GIFT_ICONS.map((d) => d.iconKey),
+      };
+
+      const isBackdropCase = theme.backdropMode === 'Black' || theme.backdropMode === 'Onyx Black';
+      const candidatePool =
+        theme.backdropMode === 'Black'
+          ? blackLiveNfts
+          : theme.backdropMode === 'Onyx Black'
+            ? onyxLiveNfts
+            : regularLiveNfts;
+
+      // Build ordered 40-icon priority list for this theme (theme icons first, then remaining real Telegram NFTs)
+      const orderedIcons: string[] = [];
+      for (const k of theme.preferredIcons) {
+        if (ICON_BY_KEY.has(k) && !orderedIcons.includes(k)) orderedIcons.push(k);
+      }
+      for (const d of REAL_GIFT_ICONS) {
+        if (!orderedIcons.includes(d.iconKey)) orderedIcons.push(d.iconKey);
+      }
+      const prefRank = new Map(orderedIcons.map((k, idx) => [k, idx]));
+
+      const usedGiftIds = new Set<string>();
+      const usedIconKeys = new Set<string>();
+      const caseEntries: Array<{ gift_id: string; weight: number }> = [];
+
+      let synthIconCursor = 0;
+      const pickUnusedIcon = (preferHero = false): RealIconDef => {
+        if (preferHero && ICON_BY_KEY.has(theme.heroIcon)) {
+          const heroDef = ICON_BY_KEY.get(theme.heroIcon)!;
+          usedIconKeys.add(heroDef.iconKey);
+          return heroDef;
+        }
+        while (synthIconCursor < orderedIcons.length) {
+          const key = orderedIcons[synthIconCursor++];
+          if (!usedIconKeys.has(key) && ICON_BY_KEY.has(key)) {
+            usedIconKeys.add(key);
+            return ICON_BY_KEY.get(key)!;
+          }
+        }
+        const fallback = REAL_GIFT_ICONS[synthIconCursor++ % REAL_GIFT_ICONS.length];
+        return fallback;
+      };
+
+      for (const tier of FORTY_GIFT_TIERS) {
+        const chosenIds: string[] = [];
+
+        // 1. For Jackpot tier (#1 most expensive gift), ALWAYS lock the case's signature hero gift first!
+        if (tier.id === 'jackpot') {
+          const hero = giftById.get(theme.heroGiftId);
+          if (hero && hero.price >= p * tier.minRatio) {
+            chosenIds.push(hero.id);
+            usedGiftIds.add(hero.id);
+            usedIconKeys.add(hero.icon_key);
+          } else {
+            // Synthesize collector hero jackpot using the exact hero icon (e.g. Plush Pepe / Resistance Dog / Durov's Cap)
+            const def = pickUnusedIcon(true);
+            const synthId = `themed_${c.id}_jackpot_0`;
+            const synthPrice = roundTon(Math.max(p * 18, hero ? hero.price : p * 25));
+            const skinName = isBackdropCase ? theme.backdropMode! : `${theme.skins[0] || theme.themeLabel} Mythic`;
+            upsertThemedGift.run(
+              synthId,
+              def.slug,
+              def.name,
+              skinName,
+              synthPrice,
+              'mythic',
+              theme.bgColor,
+              def.iconKey
+            );
+            chosenIds.push(synthId);
+            usedGiftIds.add(synthId);
+          }
+        }
+
+        // 2. Pull matching live-priced gifts in this tier, prioritizing theme-preferred models first
+        if (chosenIds.length < tier.count) {
+          const matchingLive = candidatePool
+            .filter((g) => {
+              if (usedGiftIds.has(g.id)) return false;
+              const ratio = g.price / p;
+              return ratio >= tier.minRatio && ratio < tier.maxRatio;
+            })
+            .sort((a, b) => {
+              const ra = prefRank.get(a.icon_key) ?? 999;
+              const rb = prefRank.get(b.icon_key) ?? 999;
+              if (ra !== rb) return ra - rb;
+              return b.price - a.price;
+            });
+
+          for (const g of matchingLive) {
+            if (chosenIds.length >= tier.count) break;
+            // Avoid repeating the same icon twice inside the same case when other icons exist
+            if (usedIconKeys.has(g.icon_key) && matchingLive.length > tier.count) continue;
+            chosenIds.push(g.id);
+            usedGiftIds.add(g.id);
+            usedIconKeys.add(g.icon_key);
+          }
+        }
+
+        // 3. Fill any remaining slots in this tier with distinct themed real-artwork models
+        //    (guaranteed Black / Onyx Black backdrop for Black & Onyx cases, themed models for Pepe/Winter/etc.)
+        const missing = tier.count - chosenIds.length;
+        for (let idx = 0; idx < missing; idx++) {
+          const def = pickUnusedIcon(false);
+          const frac = missing === 1 ? 0.55 : idx / Math.max(1, missing - 1);
+          const ratio = tier.synthMin + (tier.synthMax - tier.synthMin) * (1 - frac);
+          const price = Math.max(0.02, roundTon(p * ratio));
+          const synthId = `themed_${c.id}_${tier.id}_${idx}`;
+          const skinLabel = isBackdropCase
+            ? theme.backdropMode!
+            : theme.skins[(idx + chosenIds.length) % theme.skins.length] || theme.themeLabel;
+
+          upsertThemedGift.run(
+            synthId,
+            def.slug,
+            def.name,
+            skinLabel,
+            price,
+            tier.rarity,
+            theme.bgColor,
+            def.iconKey
+          );
+          chosenIds.push(synthId);
+          usedGiftIds.add(synthId);
+        }
+
+        const perItemWeight = Math.max(0.01, Math.round((tier.dropProb / chosenIds.length) * 1000) / 1000);
+        for (const gid of chosenIds) {
+          caseEntries.push({ gift_id: gid, weight: perItemWeight });
+        }
+      }
+
       delItems.run(c.id);
-      for (const item of pool) {
-        insItem.run(c.id, item.gift_id, item.weight);
+      for (const entry of caseEntries) {
+        insItem.run(c.id, entry.gift_id, entry.weight);
       }
     }
   });
+
   tx();
 }
 
@@ -353,6 +495,9 @@ export function seedDatabase(): void {
     }
   })();
 
+  // Seed dedicated Black & Onyx Black backdrop gifts so live price sync updates them immediately
+  seedBackdropGifts();
+
   const existingCases = (db.prepare('SELECT COUNT(*) as c FROM cases').get() as { c: number }).c;
   if (existingCases === 0) {
     const insertCase = db.prepare(`
@@ -371,9 +516,20 @@ export function seedDatabase(): void {
       }
     });
     tx();
+  } else {
+    // Keep Black, Onyx Black, and Pepe showcase badges & ordering updated on existing DBs
+    const updateCaseMeta = db.prepare(
+      `UPDATE cases SET badge = ?, accent_color = ?, sort_order = ? WHERE id = ?`
+    );
+    for (const c of SEED_CASES) {
+      updateCaseMeta.run(c.badge, c.accent_color, c.sort_order, c.id);
+    }
+    // Update Black & Onyx Black default prices only if still on legacy defaults (20 / 5)
+    db.prepare(`UPDATE cases SET price = 25 WHERE id = 'black' AND price = 20`).run();
+    db.prepare(`UPDATE cases SET price = 12 WHERE id = 'onyx_black' AND price = 5`).run();
   }
 
-  // Always align all paid case pools to the exact 6-tier drop curve
+  // Always build exact 40-gift themed pools (16/8/12/2/1/1) for all 26 paid cases
   rebuildPaidCasePools();
 
   // Seed default tasks

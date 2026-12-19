@@ -2382,3 +2382,45 @@ button {
   transform: translateY(4px) scale(1.12);
   box-shadow: 0 0 16px rgba(74, 222, 128, 0.85);
 }
+
+/* Dedicated Black & Onyx Black Telegram Collectible Backdrops */
+.backdrop-black {
+  background: radial-gradient(circle at 50% 30%, #1d1d22 0%, #09090b 54%, #000000 100%) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.72);
+}
+.backdrop-onyx {
+  background: radial-gradient(circle at 50% 26%, #2f344a 0%, #161925 56%, #0b0c12 100%) !important;
+  border-color: rgba(148, 163, 184, 0.38) !important;
+  box-shadow: inset 0 1px 0 rgba(203, 213, 225, 0.18), 0 6px 18px rgba(8, 10, 18, 0.68);
+}
+.gift-skin-pill.pill-black {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  font-weight: 800;
+}
+.gift-skin-pill.pill-onyx {
+  background: linear-gradient(135deg, #272b3d, #141724);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  font-weight: 800;
+}
+.case-card-black {
+  background: radial-gradient(circle at 50% 24%, #202026 0%, #08080a 64%, #000000 100%) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+.case-card-onyx {
+  background: radial-gradient(circle at 50% 24%, #31364c 0%, #151824 66%, #0a0b11 100%) !important;
+  border-color: rgba(148, 163, 184, 0.34) !important;
+}
+.badge-black {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+}
+.badge-onyx {
+  background: linear-gradient(135deg, #334155, #1e293b);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+}

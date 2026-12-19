@@ -65,7 +65,9 @@ apiRouter.get('/live-drops', (_req, res) => {
 
 // GET /api/gifts
 apiRouter.get('/gifts', (_req, res) => {
-  res.json({ gifts: getAllGifts().filter((g) => !g.is_balance_reward) });
+  res.json({
+    gifts: getAllGifts().filter((g) => !g.is_balance_reward && !g.id.startsWith('themed_')),
+  });
 });
 
 // GET /api/cases

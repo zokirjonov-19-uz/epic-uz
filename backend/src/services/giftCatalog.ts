@@ -83,45 +83,63 @@ export function getCaseWithItems(caseIdOrSlug: string): { caseData: CaseRow; ite
   return { caseData, items };
 }
 
+/**
+ * Case composition counts (40 gifts per paid case):
+ *   16 minus (40%), 8 own-price (20%), 12 normal 1.25-2.5x (30%),
+ *   2 mid 2.5-5x (~4%), 1 high 5-10x (~4%), 1 jackpot 10-200x (~2%).
+ *
+ * Separate balanced DROP PROBABILITIES (house-balanced ~92% RTP, scaled by case.rtp):
+ *   62.0% minus, 21.0% own-price, 13.5% normal (1.25-2.5x),
+ *   2.4% mid (2.5-5x), 0.85% high (5-10x), 0.25% jackpot (10-200x).
+ */
 export const CASE_DROP_TIERS = [
-  { id: 'minus', prob: 40, minRatio: 0, maxRatio: 0.85 },
-  { id: 'even', prob: 20, minRatio: 0.85, maxRatio: 1.25 },
-  { id: 'normal', prob: 30, minRatio: 1.25, maxRatio: 2.5 },
-  { id: 'mid', prob: 4, minRatio: 2.5, maxRatio: 5.0 },
-  { id: 'high', prob: 4, minRatio: 5.0, maxRatio: 10.0 },
-  { id: 'jackpot', prob: 2, minRatio: 10.0, maxRatio: 200.01 },
+  { id: 'minus', count: 16, dropProb: 67.5, minRatio: 0, maxRatio: 0.85 },
+  { id: 'even', count: 8, dropProb: 18.5, minRatio: 0.85, maxRatio: 1.25 },
+  { id: 'normal', count: 12, dropProb: 11.2, minRatio: 1.25, maxRatio: 2.5 },
+  { id: 'mid', count: 2, dropProb: 2.0, minRatio: 2.5, maxRatio: 5.0 },
+  { id: 'high', count: 1, dropProb: 0.65, minRatio: 5.0, maxRatio: 10.0 },
+  { id: 'jackpot', count: 1, dropProb: 0.15, minRatio: 10.0, maxRatio: Number.POSITIVE_INFINITY },
 ] as const;
 
 export function pickWeightedItem(items: CaseItemWithGift[], rtp = 92, casePrice = 0): CaseItemWithGift {
-  // Paid cases use the exact 6-tier probability curve:
-  // 40% minus (<0.85x), 20% own price (0.85-1.25x), 30% normal win (1.25-2.5x),
-  // 4% (2.5-5x), 4% (5-10x), 2% jackpot (10-200x).
   if (casePrice > 0) {
-    const buckets = CASE_DROP_TIERS.map((tier) => ({
-      ...tier,
-      entries: items.filter((it) => {
+    // Allow Admin Panel RTP slider (default 92%) to gently scale profit tiers vs minus tier
+    const rtpScale = Math.max(0.55, Math.min(1.45, rtp / 92));
+
+    const buckets = CASE_DROP_TIERS.map((tier) => {
+      const entries = items.filter((it) => {
         const ratio = it.gift.price / casePrice;
         return ratio >= tier.minRatio && ratio < tier.maxRatio;
-      }),
-    })).filter((b) => b.entries.length > 0);
+      });
+      let effectiveProb: number = tier.dropProb;
+      if (tier.id === 'jackpot' && entries.length > 0) {
+        // Keep jackpot EV contribution capped at ~3.5% of case price regardless of whether #1 is 20x or 1000x
+        const avgRatio = entries.reduce((s, e) => s + e.gift.price / casePrice, 0) / entries.length;
+        effectiveProb = Math.min(0.25, Math.max(0.0015, (3.5 / Math.max(10, avgRatio)) * rtpScale));
+      } else if (tier.id === 'minus') {
+        effectiveProb = tier.dropProb / Math.sqrt(rtpScale);
+      } else if (tier.id !== 'even') {
+        effectiveProb = tier.dropProb * rtpScale;
+      }
+      return { ...tier, entries, effectiveProb };
+    }).filter((b) => b.entries.length > 0);
 
     if (buckets.length > 0) {
-      const totalProb = buckets.reduce((sum, b) => sum + b.prob, 0);
+      const totalProb = buckets.reduce((sum, b) => sum + b.effectiveProb, 0);
       let roll = (crypto.randomBytes(4).readUInt32BE(0) / 0xffffffff) * totalProb;
       let chosenBucket = buckets[buckets.length - 1];
       for (const b of buckets) {
-        roll -= b.prob;
+        roll -= b.effectiveProb;
         if (roll <= 0) {
           chosenBucket = b;
           break;
         }
       }
 
-      // Inside jackpot tier (10x-200x), softly favor lower-to-mid jackpots while keeping 200x genuinely reachable
       if (chosenBucket.id === 'jackpot' && chosenBucket.entries.length > 1) {
         const subWeights = chosenBucket.entries.map((it) => {
           const ratio = Math.max(10, it.gift.price / casePrice);
-          return { it, w: 1 / Math.pow(ratio, 0.8) };
+          return { it, w: 1 / Math.pow(ratio, 0.85) };
         });
         const subTotal = subWeights.reduce((s, x) => s + x.w, 0);
         let subRoll = (crypto.randomBytes(4).readUInt32BE(0) / 0xffffffff) * subTotal;

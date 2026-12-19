@@ -199,16 +199,19 @@ export function CaseOpenPage({
             transition: animDuration > 0 ? `transform ${animDuration}ms cubic-bezier(0.12, 0.85, 0.18, 1)` : 'none',
           }}
         >
-          {reel.map((g, idx) => (
-            <div
-              key={`${g.id}-${idx}`}
-              className={`roulette-slot rarity-${g.rarity}`}
-              style={{ background: g.bg_color }}
-            >
-              <GiftArtwork iconKey={g.icon_key} size={46} />
-              <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.9 }}>{g.price}</span>
-            </div>
-          ))}
+          {reel.map((g, idx) => {
+            const bdClass = g.skin === 'Black' ? 'backdrop-black' : g.skin === 'Onyx Black' ? 'backdrop-onyx' : '';
+            return (
+              <div
+                key={`${g.id}-${idx}`}
+                className={`roulette-slot rarity-${g.rarity} ${bdClass}`}
+                style={bdClass ? undefined : { background: g.bg_color }}
+              >
+                <GiftArtwork iconKey={g.icon_key} size={46} />
+                <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.9 }}>{g.price}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -249,28 +252,37 @@ export function CaseOpenPage({
       )}
 
       {/* Collections in this Box */}
-      <div className="row" style={{ marginTop: 6 }}>
-        <Sparkles size={16} color="#fbbf24" />
-        <h2 style={{ fontSize: 15, fontWeight: 800 }}>
-          {caseData.id === 'free24' ? 'Daily Rewards' : 'Collections in this Box'}
-        </h2>
+      <div className="row-between" style={{ marginTop: 6 }}>
+        <div className="row">
+          <Sparkles size={16} color="#fbbf24" />
+          <h2 style={{ fontSize: 15, fontWeight: 800 }}>
+            {caseData.id === 'free24' ? 'Daily Rewards' : 'Collections in this Box'}
+          </h2>
+        </div>
+        <span className="pill-stat" style={{ fontSize: 11 }}>{items.length} gifts</span>
       </div>
 
       <div className="gift-grid">
-        {items.map((entry) => (
-          <div
-            key={entry.id}
-            className={`gift-card rarity-${entry.gift.rarity}`}
-            style={{ background: entry.gift.bg_color }}
-          >
-            <span className="gift-price-tag">
-              {entry.gift.price} <TonIcon size={12} />
-            </span>
-            <GiftArtwork iconKey={entry.gift.icon_key} size={62} />
-            <span className="gift-name">{entry.gift.name}</span>
-            <span className="gift-skin-pill">{entry.gift.skin}</span>
-          </div>
-        ))}
+        {items.map((entry) => {
+          const isBlack = entry.gift.skin === 'Black';
+          const isOnyx = entry.gift.skin === 'Onyx Black';
+          const bdClass = isBlack ? 'backdrop-black' : isOnyx ? 'backdrop-onyx' : '';
+          const pillClass = isBlack ? 'pill-black' : isOnyx ? 'pill-onyx' : '';
+          return (
+            <div
+              key={entry.id}
+              className={`gift-card rarity-${entry.gift.rarity} ${bdClass}`}
+              style={bdClass ? undefined : { background: entry.gift.bg_color }}
+            >
+              <span className="gift-price-tag">
+                {entry.gift.price} <TonIcon size={12} />
+              </span>
+              <GiftArtwork iconKey={entry.gift.icon_key} size={62} />
+              <span className="gift-name">{entry.gift.name}</span>
+              <span className={`gift-skin-pill ${pillClass}`}>{entry.gift.skin}</span>
+            </div>
+          );
+        })}
       </div>
 
       {/* Win Modal */}
@@ -286,20 +298,30 @@ export function CaseOpenPage({
                 : 'Added to your Backpack — keep, upgrade, or sell it!'}
             </p>
             <div
+              className={wonGift.skin === 'Black' ? 'backdrop-black' : wonGift.skin === 'Onyx Black' ? 'backdrop-onyx' : ''}
               style={{
-                width: 120,
-                height: 120,
+                width: 124,
+                height: 124,
                 borderRadius: 24,
-                background: wonGift.bg_color,
+                ...(wonGift.skin === 'Black' || wonGift.skin === 'Onyx Black' ? {} : { background: wonGift.bg_color }),
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '2px solid rgba(255,255,255,0.2)',
+                border: '2px solid rgba(255,255,255,0.22)',
               }}
             >
               <GiftArtwork iconKey={wonGift.icon_key} size={86} />
             </div>
             <div style={{ fontSize: 18, fontWeight: 800 }}>{wonGift.name}</div>
+            {wonGift.skin && (
+              <span
+                className={`gift-skin-pill ${
+                  wonGift.skin === 'Black' ? 'pill-black' : wonGift.skin === 'Onyx Black' ? 'pill-onyx' : ''
+                }`}
+              >
+                {wonGift.skin}
+              </span>
+            )}
             <div className="row" style={{ justifyContent: 'center', fontWeight: 800, fontSize: 15 }}>
               <TonIcon size={16} /> <span>{wonGift.price} TON</span>
             </div>
