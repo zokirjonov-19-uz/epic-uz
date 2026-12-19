@@ -17,7 +17,7 @@ export async function createTelegramStarsInvoice(
   if (!botInstance) return null;
   try {
     const link = await botInstance.api.createInvoiceLink(
-      `Epic Gift Top-Up (${tonCredit} TON)`,
+      `EpicV2 Top-Up (${tonCredit} TON)`,
       `Instant balance deposit: ${starsAmount} Telegram Stars → ${tonCredit} TON`,
       `stars_dep_${depositId}`,
       '', // Empty provider_token for Telegram Stars (XTR)
@@ -56,22 +56,24 @@ export function startTelegramBot(): void {
 
     const kb = new InlineKeyboard();
     if (config.publicAppUrl.startsWith('https://')) {
-      kb.webApp('Open Epic Gift', config.publicAppUrl).row();
+      kb.webApp('🚀 Start', config.publicAppUrl).row();
     }
-    kb.url('Official Channel', `https://t.me/${config.channelUsername}`)
-      .url('Deposit Gifts', `https://t.me/${config.giftRelayerUsername}`)
-      .row()
-      .url('Support', `https://t.me/${config.supportUsername}`);
+    kb.url('👥 Community', `https://t.me/${config.channelUsername}`).url(
+      '🆘 Support',
+      `https://t.me/${config.supportUsername}`
+    );
 
     const welcomeText = [
-      '<b>Welcome to Epic Gift!</b>',
+      '🎉 <b>Welcome to EpicV2</b>',
       '',
-      'Open exclusive NFT Gift Boxes, compete in <b>Rocket</b>, <b>PvP Jackpot</b>, <b>TvT Ice vs Fire</b>, <b>Race</b>, <b>Upgrade</b>, <b>Mines</b>, <b>Spins</b>, <b>Plinko</b>, <b>Dice</b> &amp; <b>Crafts</b>!',
+      '🆓 Open the Free24 Box every day',
+      '🚀 Play Rocket Mode for big wins &amp; rare gifts',
+      '⚔️ Battle in PvP Hub — winner takes all',
+      '🎁 Open cases and collect gifts',
+      '⬆️ Use Upgrades &amp; Crafts',
+      '🏆 Climb the leaderboard and win prizes',
       '',
-      '<b>Global Leaderboard:</b> 250 prize places',
-      '<b>PvP Leaderboard:</b> 25 prize places',
-      '',
-      'Tap <b>Open Epic Gift</b> below to start playing now:',
+      '👉 <b>Start playing now!</b>',
     ].join('\n');
 
     await ctx.reply(welcomeText, {
@@ -84,7 +86,7 @@ export function startTelegramBot(): void {
     if (!ctx.from) return;
     const refLink = `https://t.me/${config.botUsername}?start=ref_${ctx.from.id}`;
     await ctx.reply(
-      `<b>Your Invite Link:</b>\n<code>${refLink}</code>\n\nEarn <b>10%</b> in TON from every friend's deposit!`,
+      `🤝 <b>Your Invite Link:</b>\n<code>${refLink}</code>\n\nEarn <b>10%</b> in TON from every friend's deposit!`,
       { parse_mode: 'HTML' }
     );
   });
@@ -111,7 +113,7 @@ export function startTelegramBot(): void {
           payment.telegram_payment_charge_id || `xtr_${Date.now()}`
         );
         await ctx.reply(
-          `<b>Payment Confirmed!</b>\nCredited <b>+${deposit.amount} TON</b> (${payment.total_amount} Stars).\nNew balance: <b>${user.balance.toFixed(3)} TON</b>`,
+          `✅ <b>Payment Confirmed!</b>\nCredited <b>+${deposit.amount} TON</b> (${payment.total_amount} Stars).\nNew balance: <b>${user.balance.toFixed(3)} TON</b>`,
           { parse_mode: 'HTML' }
         );
       } catch (err: any) {
@@ -133,7 +135,7 @@ export function startTelegramBot(): void {
             await bot.api.setChatMenuButton({
               menu_button: {
                 type: 'web_app',
-                text: 'Open App',
+                text: 'start',
                 web_app: { url: config.publicAppUrl },
               },
             });

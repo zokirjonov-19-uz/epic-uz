@@ -316,46 +316,28 @@ export function seedDatabase(): void {
     `).run('FREEBOX', 'free_box', '1', 1000, now);
   }
 
-  // Seed default leaderboard players so Leaderboard & PvP Leaderboard look alive from launch
-  const existingUsers = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
-  if (existingUsers === 0) {
-    const now = Date.now();
-    const seedPlayers = [
-      { tg: '900001', u: 'kh***yk', fn: 'Khaled', pts: 221840, pvp: 185400, bal: 420.5 },
-      { tg: '900002', u: 'Royal Gazelle', fn: 'Royal Gazelle', pts: 99180, pvp: 156000, bal: 215.2 },
-      { tg: '900003', u: 'ch***og', fn: 'Chog', pts: 94180, pvp: 132000, bal: 189.0 },
-      { tg: '900004', u: 'Zebrijwon19', fn: 'Zebrijwon19', pts: 88400, pvp: 128000, bal: 144.3 },
-      { tg: '900005', u: 'Raven_VIP', fn: 'Raven', pts: 76200, pvp: 121000, bal: 98.4 },
-      { tg: '900006', u: 'elasti', fn: 'Elasti', pts: 71800, pvp: 117000, bal: 88.2 },
-      { tg: '900007', u: 'venobo3', fn: 'Venobo', pts: 66900, pvp: 109000, bal: 75.0 },
-      { tg: '900008', u: 'Misty Diamond', fn: 'Misty', pts: 58400, pvp: 92000, bal: 62.5 },
-      { tg: '900009', u: 'Icy Tempest', fn: 'Tempest', pts: 52100, pvp: 84000, bal: 54.0 },
-      { tg: '900010', u: 'kyugsu', fn: 'Kyugsu', pts: 47200, pvp: 71900, bal: 41.8 },
-    ];
-    const insertUser = db.prepare(`
-      INSERT INTO users (telegram_id, username, first_name, balance, points, pvp_points, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const p of seedPlayers) {
-      insertUser.run(p.tg, p.u, p.fn, p.bal, p.pts, p.pvp, now - 86400000 * 10);
-    }
+  // Purge any legacy fake seed users (#900001..#900010) so Leaderboard & Admin Panel show ONLY real users
+  db.prepare(
+    `DELETE FROM users WHERE telegram_id IN ('900001','900002','900003','900004','900005','900006','900007','900008','900009','900010')`
+  ).run();
+  if (!config.allowDevAuth) {
+    db.prepare(`DELETE FROM users WHERE telegram_id = '100001'`).run();
+  }
 
-    // Seed initial live drops
+  // Seed initial live drops only if empty
+  const existingDrops = (db.prepare('SELECT COUNT(*) as c FROM live_drops').get() as { c: number }).c;
+  if (existingDrops === 0) {
+    const now = Date.now();
     const insertDrop = db.prepare(`
       INSERT INTO live_drops (user_id, username, gift_id, case_id, source, price, created_at)
       VALUES (?, ?, ?, ?, 'case', ?, ?)
     `);
     const sampleDrops = [
-      ['elasti', 'nail_bracelet', 'vip', 178.49],
-      ['Raven_VIP', 'banded_ring', 'ring', 63.91],
-      ['kyugsu', 'astral_shard', 'winter', 186.27],
-      ['venobo3', 'jolly_chimp', 'winter', 15.04],
-      ['Misty', 'diamond_ring', 'free24', 55.91],
-      ['Zebrijwon19', 'stellar_rocket', 'space', 9.17],
-      ['Chog', 'scared_cat_ice', 'kitty', 579.87],
-      ['Khaled', 'cupid_charm', 'heart', 30.86],
-      ['Tempest', 'light_sword', 'winter', 15.10],
-      ['elasti', 'mousse_cake', 'farm', 9.59],
+      ['EpicV2', 'nail_bracelet', 'vip', 178.49],
+      ['EpicV2', 'banded_ring', 'ring', 63.91],
+      ['EpicV2', 'astral_shard', 'winter', 186.27],
+      ['EpicV2', 'jolly_chimp', 'winter', 15.04],
+      ['EpicV2', 'diamond_ring', 'free24', 55.91],
     ] as const;
     sampleDrops.forEach((d, idx) => {
       insertDrop.run(null, d[0], d[1], d[2], d[3], now - idx * 120000);

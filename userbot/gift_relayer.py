@@ -182,36 +182,62 @@ async def main() -> None:
     session_obj = StringSession(TG_SESSION_STRING) if TG_SESSION_STRING else TG_SESSION_NAME
     client = TelegramClient(session_obj, TG_API_ID, TG_API_HASH)
 
+    BOT_USERNAME = os.getenv("BOT_USERNAME", "uz_epic_bot")
+    CHANNEL_USERNAME = os.getenv("CHANNEL_USERNAME", "EpickV2_uz")
+    SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "zokirjonov19")
+    last_reply_at: Dict[int, float] = {}
+
     @client.on(events.NewMessage(incoming=True))
-    async def handle_incoming_gift(event: events.NewMessage.Event) -> None:
+    async def handle_incoming_message(event: events.NewMessage.Event) -> None:
         msg = event.message
-        action = getattr(msg, "action", None)
-        if action is None:
-            return
-
-        meta = extract_gift_metadata(action)
-        if not meta:
-            return
-
         sender = await event.get_sender()
-        if sender is None:
+        if sender is None or getattr(sender, "bot", False) or getattr(sender, "is_self", False):
             return
 
-        payload = {
-            "telegramId": str(sender.id),
-            "username": getattr(sender, "username", "") or "",
-            "firstName": getattr(sender, "first_name", "") or "Player",
-            "tgGiftMsgId": str(msg.id),
-            **meta,
-        }
-        logger.info("Incoming Telegram Gift detected from %s: %s", sender.id, payload)
-        try:
-            await notify_backend_gift_received(payload)
-            await event.reply(
-                f"🎁 Gift '{meta['giftName']}' received and credited to your Epic Gift Backpack!"
+        action = getattr(msg, "action", None)
+        meta = extract_gift_metadata(action) if action is not None else None
+
+        # 1. Handle incoming Telegram NFT Star Gift
+        if meta:
+            payload = {
+                "telegramId": str(sender.id),
+                "username": getattr(sender, "username", "") or "",
+                "firstName": getattr(sender, "first_name", "") or "Player",
+                "tgGiftMsgId": str(msg.id),
+                **meta,
+            }
+            logger.info("Incoming Telegram Gift detected from %s: %s", sender.id, payload)
+            try:
+                await notify_backend_gift_received(payload)
+                await event.reply(
+                    f"🎁 Gift '{meta['giftName']}' received and credited to your EpicV2 Backpack!\n\n"
+                    f"🚀 Open app: @{BOT_USERNAME}"
+                )
+            except Exception:
+                logger.exception("Failed to notify backend for msg %s", msg.id)
+            return
+
+        # 2. Auto-reply to regular private messages / stickers (with 30s per-user cooldown)
+        if event.is_private and action is None:
+            now = asyncio.get_event_loop().time()
+            prev = last_reply_at.get(sender.id, 0.0)
+            if now - prev < 30.0:
+                return
+            last_reply_at[sender.id] = now
+
+            reply_text = (
+                "🎁 **Salom! Bu EpicV2 rasmiy Gift Relayer (@EpickV2).**\n\n"
+                "Sovg'angizni (Telegram NFT Gift) o'yinga kiritish uchun uni to'g'ridan-to'g'ri shu akkauntga yuboring — "
+                "u avtomatik ravishda **Ryukzak (Backpack)** bo'limingizga qo'shiladi!\n\n"
+                f"🚀 O'yinni boshlash: @{BOT_USERNAME}\n"
+                f"👥 Rasmiy kanal: @{CHANNEL_USERNAME}\n"
+                f"🆘 Qo'llab-quvvatlash: @{SUPPORT_USERNAME}"
             )
-        except Exception:
-            logger.exception("Failed to notify backend for msg %s", msg.id)
+            try:
+                await event.reply(reply_text)
+                logger.info("Sent auto-reply to user %s", sender.id)
+            except Exception:
+                logger.exception("Failed to send auto-reply to %s", sender.id)
 
     await client.start()
     me = await client.get_me()
