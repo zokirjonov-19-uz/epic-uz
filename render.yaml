@@ -53,3 +53,5 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      - key: CRYPTOBOT_API_TOKEN
+        sync: false

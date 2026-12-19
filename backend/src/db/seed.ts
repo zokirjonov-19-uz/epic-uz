@@ -603,6 +603,8 @@ export function seedDatabase(): void {
   ensureSetting('pvp_bot_max', '10');
   ensureSetting('tvt_commission_pct', '5');
   ensureSetting('pvp_commission_pct', '5');
+  ensureSetting('stars_commission_pct', '17');
+  ensureSetting('uzs_commission_pct', '3');
   ensureSetting('bot_commission_balance', '0');
   ensureSetting('live_price_sync_enabled', 'true');
 }

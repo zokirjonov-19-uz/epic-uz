@@ -12,6 +12,12 @@ import {
   openCaseForUser,
 } from '../services/giftCatalog.js';
 import { createTonDepositIntent, finalizeDeposit, verifyDepositOnChain } from '../services/tonService.js';
+import {
+  calculateTonFromStars,
+  checkCryptoBotInvoicePaid,
+  createCryptoBotInvoice,
+  refreshLivePaymentRates,
+} from '../services/paymentRatesService.js';
 import { createTelegramStarsInvoice, notifyUserViaBot } from '../bot/telegramBot.js';
 
 export const apiRouter = Router();
@@ -247,16 +253,22 @@ apiRouter.post('/deposit/intent', (req: AuthedRequest, res) => {
   res.json({ intent });
 });
 
-// POST /api/deposit/stars-intent (Telegram Stars XTR payment)
+// GET /api/deposit/rates (Live Fragment Stars + 17% commission, TON->UZS rate, UZS card, CryptoBot status)
+apiRouter.get('/deposit/rates', async (_req, res) => {
+  const rates = await refreshLivePaymentRates(false);
+  res.json({ rates });
+});
+
+// POST /api/deposit/stars-intent (Telegram Stars XTR payment priced live via Fragment + 17% commission)
 apiRouter.post('/deposit/stars-intent', async (req: AuthedRequest, res) => {
   const stars = Math.round(Number(req.body?.stars || 0));
   if (!stars || stars < 10 || stars > 100000) {
     res.status(400).json({ error: 'Stars amount must be between 10 and 100,000' });
     return;
   }
-  // Standard conversion rate: 100 Telegram Stars = 0.50 TON (configurable via settings)
-  const starsPerTon = parseFloat(getSetting('stars_per_ton', '200')) || 200;
-  const tonAmount = roundTon(stars / starsPerTon);
+  await refreshLivePaymentRates(false);
+  const calc = calculateTonFromStars(stars);
+  const tonAmount = calc.tonAmount;
   const id = uuidv4();
   const memo = `XTR-${req.user!.id}-${id.slice(0, 6).toUpperCase()}`;
 
@@ -271,9 +283,141 @@ apiRouter.post('/deposit/stars-intent', async (req: AuthedRequest, res) => {
       id,
       stars,
       tonAmount,
+      fragmentTon: calc.fragmentTon,
+      commissionPct: calc.commissionPct,
+      effectiveStarsPerTon: calc.effectiveStarsPerTon,
       currency: 'XTR',
       invoiceUrl,
       memo,
+    },
+  });
+});
+
+// POST /api/deposit/cryptobot-intent (@CryptoBot / Crypto Pay API)
+apiRouter.post('/deposit/cryptobot-intent', async (req: AuthedRequest, res) => {
+  const tonAmount = roundTon(Number(req.body?.amount || 0));
+  const asset = String(req.body?.asset || 'TON').toUpperCase();
+  if (!tonAmount || tonAmount < 0.1 || tonAmount > 10000) {
+    res.status(400).json({ error: 'Miqdor 0.1 dan 10,000 TON gacha bo‘lishi kerak' });
+    return;
+  }
+  if (!['TON', 'USDT'].includes(asset)) {
+    res.status(400).json({ error: 'Qo‘llab-quvvatlanadigan valyutalar: TON, USDT' });
+    return;
+  }
+
+  try {
+    await refreshLivePaymentRates(false);
+    const id = uuidv4();
+    const inv = await createCryptoBotInvoice({
+      depositId: id,
+      tonAmount,
+      asset,
+    });
+    const memo = `CB-${inv.invoiceId}`;
+    db.prepare(`
+      INSERT INTO deposits (id, user_id, amount, currency, memo, wallet_address, status, created_at)
+      VALUES (?, ?, ?, ?, ?, 'cryptobot', 'pending', ?)
+    `).run(id, req.user!.id, tonAmount, `CB_${asset}`, memo, Date.now());
+
+    res.json({
+      intent: {
+        id,
+        invoiceId: inv.invoiceId,
+        tonAmount,
+        payAmount: inv.amount,
+        asset: inv.asset,
+        payUrl: inv.payUrl,
+        miniAppUrl: inv.miniAppUrl,
+        memo,
+      },
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'CryptoBot xatoligi' });
+  }
+});
+
+// POST /api/deposit/cryptobot/:id/verify
+apiRouter.post('/deposit/cryptobot/:id/verify', async (req: AuthedRequest, res) => {
+  const dep = db
+    .prepare('SELECT * FROM deposits WHERE id = ? AND user_id = ?')
+    .get(String(req.params.id), req.user!.id) as any;
+  if (!dep) {
+    res.status(404).json({ error: 'Deposit topilmadi' });
+    return;
+  }
+  if (dep.status === 'confirmed') {
+    const user = getUserById(req.user!.id)!;
+    res.json({ verified: true, balance: roundTon(user.balance) });
+    return;
+  }
+  const invoiceId = parseInt(String(dep.memo || '').replace(/^CB-/, ''), 10);
+  if (!invoiceId) {
+    res.status(400).json({ error: 'CryptoBot invoice ID topilmadi' });
+    return;
+  }
+  try {
+    const check = await checkCryptoBotInvoicePaid(invoiceId);
+    if (!check.paid) {
+      res.json({ verified: false, status: check.status, error: 'To‘lov hali tasdiqlanmadi. CryptoBot’da to‘lab qayta bosing.' });
+      return;
+    }
+    const { user } = finalizeDeposit(dep.id, `cryptobot_${invoiceId}`);
+    res.json({ verified: true, balance: roundTon(user.balance) });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Tekshirishda xato' });
+  }
+});
+
+// POST /api/deposit/uzs-intent (So'm — Uzcard / Humo card transfer with live TON->UZS rate & Admin approval)
+apiRouter.post('/deposit/uzs-intent', async (req: AuthedRequest, res) => {
+  const tonAmount = roundTon(Number(req.body?.amount || 0));
+  const note = String(req.body?.note || '').trim().slice(0, 140);
+  if (!tonAmount || tonAmount < 0.5 || tonAmount > 5000) {
+    res.status(400).json({ error: 'So‘mda eng kam to‘ldirish 0.5 TON (maksimum 5,000 TON)' });
+    return;
+  }
+
+  const rates = await refreshLivePaymentRates(false);
+  if (!rates.uzsCardNumber) {
+    res.status(400).json({ error: 'Admin hali Uzcard/Humo karta raqamini kiritmagan' });
+    return;
+  }
+
+  const uzsAmount = Math.round(tonAmount * rates.effectiveTonUzs);
+  const id = uuidv4();
+  const code = `UZS-${Math.floor(1000 + Math.random() * 9000)}`;
+  const metaText = `${uzsAmount.toLocaleString('en-US')} UZS${note ? ` | ${note}` : ''}`;
+
+  db.prepare(`
+    INSERT INTO deposits (id, user_id, amount, currency, memo, wallet_address, status, created_at)
+    VALUES (?, ?, ?, 'UZS', ?, ?, 'pending', ?)
+  `).run(id, req.user!.id, tonAmount, code, metaText, Date.now());
+
+  const user = getUserById(req.user!.id)!;
+  // Notify all admins immediately via Telegram Bot
+  for (const adminTgId of config.adminTelegramIds) {
+    notifyUserViaBot(
+      adminTgId,
+      `💳 <b>Yangi So‘m (UZS) depozit so‘rovi!</b>\n` +
+        `👤 User: @${user.username} (#${user.telegram_id})\n` +
+        `💎 Miqdor: <b>${tonAmount} TON</b>\n` +
+        `💵 Summa: <b>${uzsAmount.toLocaleString('en-US')} so‘m</b>\n` +
+        `🔖 Kod: <code>${code}</code>\n` +
+        (note ? `📝 Izoh: ${note}\n` : '') +
+        `\nAdmin Panel → <b>Deposits</b> bo‘limidan tasdiqlang.`
+    );
+  }
+
+  res.json({
+    intent: {
+      id,
+      tonAmount,
+      uzsAmount,
+      effectiveTonUzs: rates.effectiveTonUzs,
+      code,
+      cardNumber: rates.uzsCardNumber,
+      cardHolder: rates.uzsCardHolder,
     },
   });
 });

@@ -11,6 +11,8 @@ import { flushCloudBackup, getCloudDbStatus } from '../db/cloudSync.js';
 import { rebuildPaidCasePools } from '../db/seed.js';
 import { getAllCases, getAllGifts } from '../services/giftCatalog.js';
 import { getPriceSyncStatus, syncLiveGiftPrices } from '../services/priceSyncService.js';
+import { getLivePaymentRatesSnapshot, refreshLivePaymentRates } from '../services/paymentRatesService.js';
+import { finalizeDeposit } from '../services/tonService.js';
 import { notifyUserViaBot } from '../bot/telegramBot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -27,16 +29,22 @@ adminRouter.get('/stats', (_req, res) => {
   const pendingWithdrawals = (
     db.prepare("SELECT COUNT(*) as c FROM withdrawals WHERE status = 'pending'").get() as { c: number }
   ).c;
+  const pendingDeposits = (
+    db.prepare("SELECT COUNT(*) as c FROM deposits WHERE status = 'pending' AND currency = 'UZS'").get() as { c: number }
+  ).c;
   const gameStats = db
     .prepare(
       'SELECT COUNT(*) as totalGames, COALESCE(SUM(bet_amount), 0) as totalWagered, COALESCE(SUM(payout_amount), 0) as totalPayout FROM game_history'
     )
     .get() as { totalGames: number; totalWagered: number; totalPayout: number };
 
+  const paymentRates = getLivePaymentRatesSnapshot();
+
   res.json({
     totalUsers,
     totalDeposits: roundTon(totalDeposits),
     pendingWithdrawals,
+    pendingDeposits,
     totalGames: gameStats.totalGames,
     totalWagered: roundTon(gameStats.totalWagered),
     totalPayout: roundTon(gameStats.totalPayout),
@@ -54,8 +62,13 @@ adminRouter.get('/stats', (_req, res) => {
       pvpBotMin: getSetting('pvp_bot_min', '0.5'),
       pvpBotMax: getSetting('pvp_bot_max', '10'),
       pvpCommissionPct: getSetting('pvp_commission_pct', '5'),
+      starsCommissionPct: String(paymentRates.starsCommissionPct),
+      uzsCommissionPct: String(paymentRates.uzsMarkupPct),
+      uzsCardNumber: paymentRates.uzsCardNumber,
+      uzsCardHolder: paymentRates.uzsCardHolder,
       livePriceSyncEnabled: getSetting('live_price_sync_enabled', 'true') !== 'false',
     },
+    paymentRates,
     priceSync: getPriceSyncStatus(),
     cloudDb: getCloudDbStatus(),
   });
@@ -253,6 +266,10 @@ adminRouter.post('/settings', (req, res) => {
     pvpBotMin,
     pvpBotMax,
     pvpCommissionPct,
+    starsCommissionPct,
+    uzsCommissionPct,
+    uzsCardNumber,
+    uzsCardHolder,
     livePriceSyncEnabled,
   } = req.body || {};
 
@@ -284,11 +301,86 @@ adminRouter.post('/settings', (req, res) => {
     if (Number.isFinite(pct)) setSetting('pvp_commission_pct', String(roundTon(pct)));
   }
 
+  if (starsCommissionPct !== undefined) {
+    const pct = Math.max(0, Math.min(50, Number(starsCommissionPct)));
+    if (Number.isFinite(pct)) setSetting('stars_commission_pct', String(roundTon(pct)));
+  }
+  if (uzsCommissionPct !== undefined) {
+    const pct = Math.max(0, Math.min(30, Number(uzsCommissionPct)));
+    if (Number.isFinite(pct)) setSetting('uzs_commission_pct', String(roundTon(pct)));
+  }
+  if (uzsCardNumber !== undefined) {
+    setSetting('uzs_card_number', String(uzsCardNumber).trim().slice(0, 40));
+  }
+  if (uzsCardHolder !== undefined) {
+    setSetting('uzs_card_holder', String(uzsCardHolder).trim().slice(0, 60));
+  }
+
   if (livePriceSyncEnabled !== undefined) {
     setSetting('live_price_sync_enabled', String(Boolean(livePriceSyncEnabled)));
   }
 
   res.json({ ok: true });
+});
+
+// GET /api/admin/deposits (UZS / CryptoBot / Stars / TON deposit queue)
+adminRouter.get('/deposits', (_req, res) => {
+  const rows = db
+    .prepare(
+      `
+      SELECT d.*, u.username, u.first_name, u.telegram_id
+      FROM deposits d
+      JOIN users u ON u.id = d.user_id
+      ORDER BY CASE WHEN d.status = 'pending' AND d.currency = 'UZS' THEN 0 WHEN d.status = 'pending' THEN 1 ELSE 2 END, d.created_at DESC
+      LIMIT 80
+    `
+    )
+    .all();
+  res.json({ deposits: rows });
+});
+
+// POST /api/admin/deposits/:id/resolve (Approve or reject pending UZS / manual deposits)
+adminRouter.post('/deposits/:id/resolve', (req, res) => {
+  const action = req.body?.action as 'approve' | 'reject' | undefined;
+  if (action !== 'approve' && action !== 'reject') {
+    res.status(400).json({ error: 'action must be approve or reject' });
+    return;
+  }
+  const dep = db.prepare('SELECT * FROM deposits WHERE id = ?').get(String(req.params.id)) as any;
+  if (!dep) {
+    res.status(404).json({ error: 'Deposit topilmadi' });
+    return;
+  }
+  if (dep.status !== 'pending') {
+    res.status(400).json({ error: 'Deposit allaqachon yakunlangan' });
+    return;
+  }
+
+  if (action === 'approve') {
+    const { deposit, user } = finalizeDeposit(dep.id, `admin_approved_${Date.now()}`);
+    notifyUserViaBot(
+      user.telegram_id,
+      `✅ <b>To'lovingiz tasdiqlandi!</b>\nBalansingizga <b>+${deposit.amount} TON</b> qo'shildi.\nYangi balans: <b>${user.balance.toFixed(3)} TON</b>`
+    );
+    res.json({ ok: true, status: 'confirmed', balance: user.balance });
+    return;
+  }
+
+  db.prepare("UPDATE deposits SET status = 'rejected' WHERE id = ?").run(dep.id);
+  const user = getUserById(dep.user_id);
+  if (user) {
+    notifyUserViaBot(
+      user.telegram_id,
+      `❌ <b>So‘m (UZS) depozit so‘rovi rad etildi</b> (${dep.memo}). Savollar uchun @${config.supportUsername} ga murojaat qiling.`
+    );
+  }
+  res.json({ ok: true, status: 'rejected' });
+});
+
+// POST /api/admin/rates/sync
+adminRouter.post('/rates/sync', async (_req, res) => {
+  const rates = await refreshLivePaymentRates(true);
+  res.json({ ok: true, rates });
 });
 
 // POST /api/admin/prices/sync

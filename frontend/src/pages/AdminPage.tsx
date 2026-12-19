@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   Flame,
   Gift,
   KeyRound,
@@ -14,6 +15,7 @@ import {
   Send,
   Shield,
   Snowflake,
+  Star,
   Swords,
   Trash2,
   Users,
@@ -23,8 +25,9 @@ import { apiRequest } from '../api/client';
 import { TonIcon } from '../components/TonIcon';
 
 export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, type?: 'success' | 'error' | 'info') => void; onRefreshUser: () => void }) {
-  const [tab, setTab] = useState<'overview' | 'users' | 'cases' | 'withdrawals' | 'promos' | 'userbot'>('overview');
+  const [tab, setTab] = useState<'overview' | 'deposits' | 'users' | 'cases' | 'withdrawals' | 'promos' | 'userbot'>('overview');
   const [stats, setStats] = useState<any>(null);
+  const [deposits, setDeposits] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [cases, setCases] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
@@ -46,8 +49,13 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
   const [pvpBotMin, setPvpBotMin] = useState('0.5');
   const [pvpBotMax, setPvpBotMax] = useState('10');
   const [pvpCommissionPct, setPvpCommissionPct] = useState('5');
+  const [starsCommissionPct, setStarsCommissionPct] = useState('17');
+  const [uzsCommissionPct, setUzsCommissionPct] = useState('3');
+  const [uzsCardNumber, setUzsCardNumber] = useState('');
+  const [uzsCardHolder, setUzsCardHolder] = useState('');
   const [livePriceSyncEnabled, setLivePriceSyncEnabled] = useState(true);
   const [savingBots, setSavingBots] = useState(false);
+  const [savingPayments, setSavingPayments] = useState(false);
   const [syncingPrices, setSyncingPrices] = useState(false);
   const [backingUpDb, setBackingUpDb] = useState(false);
   const [searchQ, setSearchQ] = useState('');
@@ -69,10 +77,15 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
           setPvpBotMin(String(s.settings.pvpBotMin ?? '0.5'));
           setPvpBotMax(String(s.settings.pvpBotMax ?? '10'));
           setPvpCommissionPct(String(s.settings.pvpCommissionPct ?? '5'));
+          setStarsCommissionPct(String(s.settings.starsCommissionPct ?? '17'));
+          setUzsCommissionPct(String(s.settings.uzsCommissionPct ?? '3'));
+          setUzsCardNumber(String(s.settings.uzsCardNumber ?? ''));
+          setUzsCardHolder(String(s.settings.uzsCardHolder ?? ''));
           setLivePriceSyncEnabled(Boolean(s.settings.livePriceSyncEnabled));
         }
       })
       .catch((e) => onToast(e.message, 'error'));
+    apiRequest('/admin/deposits').then((r) => setDeposits(r.deposits || [])).catch(() => {});
     apiRequest(`/admin/users?q=${encodeURIComponent(searchQ)}`).then((r) => setUsers(r.users || [])).catch(() => {});
     apiRequest('/admin/cases').then((r) => setCases(r.cases || [])).catch(() => {});
     apiRequest('/admin/withdrawals').then((r) => setWithdrawals(r.withdrawals || [])).catch(() => {});
@@ -99,12 +112,48 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
           livePriceSyncEnabled,
         }),
       });
-      onToast('Bot, komissiya va narx sozlamalari saqlandi!', 'success');
+      onToast('Bot va komissiya sozlamalari saqlandi!', 'success');
       loadAll();
     } catch (e: any) {
       onToast(e.message || 'Saqlashda xato', 'error');
     } finally {
       setSavingBots(false);
+    }
+  };
+
+  const savePaymentSettings = async () => {
+    setSavingPayments(true);
+    try {
+      await apiRequest('/admin/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          starsCommissionPct: parseFloat(starsCommissionPct) ?? 17,
+          uzsCommissionPct: parseFloat(uzsCommissionPct) ?? 3,
+          uzsCardNumber,
+          uzsCardHolder,
+        }),
+      });
+      await apiRequest('/admin/rates/sync', { method: 'POST' }).catch(() => {});
+      onToast('To‘lov sozlamalari va Fragment kursi yangilandi!', 'success');
+      loadAll();
+    } catch (e: any) {
+      onToast(e.message || 'Saqlashda xato', 'error');
+    } finally {
+      setSavingPayments(false);
+    }
+  };
+
+  const resolveDeposit = async (id: string, action: 'approve' | 'reject') => {
+    try {
+      await apiRequest(`/admin/deposits/${id}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      });
+      onToast(action === 'approve' ? 'Depozit tasdiqlandi va balans qo‘shildi!' : 'Depozit rad etildi', 'success');
+      loadAll();
+      onRefreshUser();
+    } catch (e: any) {
+      onToast(e.message, 'error');
     }
   };
 
@@ -272,14 +321,14 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
       </div>
 
       <div className="seg-tabs" style={{ overflowX: 'auto' }}>
-        {(['overview', 'users', 'cases', 'withdrawals', 'promos', 'userbot'] as const).map((t) => (
+        {(['overview', 'deposits', 'users', 'cases', 'withdrawals', 'promos', 'userbot'] as const).map((t) => (
           <button
             key={t}
             className={`seg-tab ${tab === t ? 'active' : ''}`}
             style={{ textTransform: 'capitalize', fontSize: 11, padding: '7px 6px' }}
             onClick={() => setTab(t)}
           >
-            {t}
+            {t === 'deposits' && (stats?.pendingDeposits || 0) > 0 ? `Deposits (${stats.pendingDeposits})` : t}
           </button>
         ))}
       </div>
@@ -513,6 +562,131 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
               <RefreshCw size={15} /> {syncingPrices ? 'Yangilanmoqda...' : 'Narxlarni hozir yangilash'}
             </button>
           </div>
+
+          {/* Payment Settings: Fragment Stars (+17%), UZS Card, CryptoBot */}
+          <div className="panel col" style={{ gap: 10 }}>
+            <div className="row-between">
+              <div className="row" style={{ gap: 8 }}>
+                <CreditCard size={16} color="#4ade80" />
+                <span style={{ fontWeight: 800 }}>To‘lovlar: Stars (Fragment), So‘m &amp; CryptoBot</span>
+              </div>
+              <span
+                className="pill-stat"
+                style={{ color: stats.paymentRates?.cryptobotConfigured ? '#4ade80' : '#fbbf24', fontSize: 10 }}
+              >
+                CryptoBot: {stats.paymentRates?.cryptobotConfigured ? 'ON' : 'Token yo‘q'}
+              </span>
+            </div>
+
+            {stats.paymentRates && (
+              <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+                <Star size={12} color="#facc15" style={{ verticalAlign: 'middle' }} /> Fragment jonli:{' '}
+                <b>1 TON = {stats.paymentRates.fragmentStarsPerTon} Stars</b> &rarr; komissiya bilan{' '}
+                <b>{stats.paymentRates.effectiveStarsPerTon} Stars</b> • 1 TON &asymp;{' '}
+                <b>{Number(stats.paymentRates.effectiveTonUzs).toLocaleString('en-US')} so‘m</b>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div>
+                <div className="small-label" style={{ marginBottom: 4 }}>Stars komissiya (%)</div>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  max="50"
+                  className="input-field"
+                  value={starsCommissionPct}
+                  onChange={(e) => setStarsCommissionPct(e.target.value)}
+                />
+              </div>
+              <div>
+                <div className="small-label" style={{ marginBottom: 4 }}>So‘m ustama (%)</div>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="30"
+                  className="input-field"
+                  value={uzsCommissionPct}
+                  onChange={(e) => setUzsCommissionPct(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="col" style={{ gap: 6 }}>
+              <div>
+                <div className="small-label" style={{ marginBottom: 4 }}>Uzcard / Humo karta raqami (So‘m depozit uchun)</div>
+                <input
+                  className="input-field"
+                  value={uzsCardNumber}
+                  onChange={(e) => setUzsCardNumber(e.target.value)}
+                  placeholder="8600 0000 0000 0000"
+                />
+              </div>
+              <div>
+                <div className="small-label" style={{ marginBottom: 4 }}>Karta egasi F.I.Sh</div>
+                <input
+                  className="input-field"
+                  value={uzsCardHolder}
+                  onChange={(e) => setUzsCardHolder(e.target.value)}
+                  placeholder="Masalan: Zokirjonov A."
+                />
+              </div>
+            </div>
+
+            <button className="btn-primary" disabled={savingPayments} onClick={savePaymentSettings}>
+              <Save size={15} /> {savingPayments ? 'Saqlanmoqda...' : 'To‘lov sozlamalarini saqlash'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'deposits' && (
+        <div className="col" style={{ gap: 8 }}>
+          {deposits.length === 0 ? (
+            <div className="panel muted" style={{ textAlign: 'center', padding: 24 }}>Hozircha depozitlar yo‘q.</div>
+          ) : (
+            deposits.map((d) => (
+              <div key={d.id} className="panel col" style={{ gap: 8 }}>
+                <div className="row-between">
+                  <div>
+                    <div style={{ fontWeight: 800 }}>
+                      @{d.username} <span className="muted">(#{d.telegram_id})</span>
+                    </div>
+                    <div className="row" style={{ gap: 6, fontSize: 12, marginTop: 2 }}>
+                      <span className="pill-stat" style={{ fontSize: 10 }}>{d.currency}</span>
+                      <span style={{ fontWeight: 900, color: '#38bdf8' }}>+{d.amount} TON</span>
+                      <span className="muted">{d.memo}</span>
+                    </div>
+                    {d.wallet_address && d.currency === 'UZS' && (
+                      <div style={{ fontSize: 12, color: '#4ade80', marginTop: 4, fontWeight: 700 }}>
+                        {d.wallet_address}
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    className="pill-stat"
+                    style={{
+                      color: d.status === 'confirmed' ? '#4ade80' : d.status === 'rejected' ? '#f87171' : '#fbbf24',
+                    }}
+                  >
+                    {d.status}
+                  </span>
+                </div>
+                {d.status === 'pending' && (
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="btn-primary btn-green" style={{ padding: 9, fontSize: 12 }} onClick={() => resolveDeposit(d.id, 'approve')}>
+                      <Check size={14} /> Tasdiqlash (+{d.amount} TON)
+                    </button>
+                    <button className="btn-primary btn-red" style={{ padding: 9, fontSize: 12 }} onClick={() => resolveDeposit(d.id, 'reject')}>
+                      <X size={14} /> Rad etish
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
         </div>
       )}
 
