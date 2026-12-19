@@ -1,15 +1,24 @@
 import { useEffect, useState } from 'react';
-import { Check, Gift, Plus, Shield, Trash2, Users, X } from 'lucide-react';
+import { AlertCircle, Bot, Check, CheckCircle2, Copy, Gift, KeyRound, Plus, Send, Shield, Trash2, Users, X } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { TonIcon } from '../components/TonIcon';
 
 export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, type?: 'success' | 'error' | 'info') => void; onRefreshUser: () => void }) {
-  const [tab, setTab] = useState<'overview' | 'users' | 'cases' | 'withdrawals' | 'promos'>('overview');
+  const [tab, setTab] = useState<'overview' | 'users' | 'cases' | 'withdrawals' | 'promos' | 'userbot'>('overview');
   const [stats, setStats] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [cases, setCases] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [promos, setPromos] = useState<any[]>([]);
+  const [userbotStatus, setUserbotStatus] = useState<any>(null);
+  const [ubPhone, setUbPhone] = useState('+2348104792386');
+  const [ubCode, setUbCode] = useState('');
+  const [ubPassword, setUbPassword] = useState('');
+  const [ubStep, setUbStep] = useState<'phone' | 'code' | 'done'>('phone');
+  const [ubNeedsPassword, setUbNeedsPassword] = useState(false);
+  const [ubBusy, setUbBusy] = useState(false);
+  const [ubSessionString, setUbSessionString] = useState('');
+  const [ubAccountInfo, setUbAccountInfo] = useState('');
   const [searchQ, setSearchQ] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newType, setNewType] = useState<'balance' | 'free_box'>('balance');
@@ -22,9 +31,67 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
     apiRequest('/admin/cases').then((r) => setCases(r.cases || [])).catch(() => {});
     apiRequest('/admin/withdrawals').then((r) => setWithdrawals(r.withdrawals || [])).catch(() => {});
     apiRequest('/admin/promocodes').then((r) => setPromos(r.promocodes || [])).catch(() => {});
+    apiRequest('/admin/userbot/status').then(setUserbotStatus).catch(() => {});
   };
 
   useEffect(loadAll, [tab]);
+
+  const sendUserbotCode = async () => {
+    if (!ubPhone.trim()) return;
+    setUbBusy(true);
+    try {
+      const res = await apiRequest('/admin/userbot/send-code', {
+        method: 'POST',
+        body: JSON.stringify({ phone: ubPhone.trim() }),
+      });
+      setUbStep('code');
+      setUbNeedsPassword(false);
+      onToast(res.message || 'Kod yuborildi!', 'success');
+    } catch (e: any) {
+      onToast(e.message || 'Kod yuborishda xato', 'error');
+    } finally {
+      setUbBusy(false);
+    }
+  };
+
+  const verifyUserbotCode = async () => {
+    if (!ubCode.trim() && !ubPassword.trim()) return;
+    setUbBusy(true);
+    try {
+      const res = await apiRequest('/admin/userbot/verify-code', {
+        method: 'POST',
+        body: JSON.stringify({ code: ubCode.trim(), password: ubPassword }),
+      });
+      setUbSessionString(res.sessionString || '');
+      setUbAccountInfo(`${res.username ? '@' + res.username : 'Userbot'} (ID: ${res.userId})`);
+      setUbStep('done');
+      onToast('Userbot muvaffaqiyatli ulandi!', 'success');
+      loadAll();
+    } catch (e: any) {
+      if (String(e.message || '').toLowerCase().includes('2fa') || String(e.message || '').toLowerCase().includes('parol')) {
+        setUbNeedsPassword(true);
+      }
+      onToast(e.message || 'Tasdiqlashda xato', 'error');
+    } finally {
+      setUbBusy(false);
+    }
+  };
+
+  const copySessionString = async () => {
+    if (!ubSessionString) return;
+    try {
+      await navigator.clipboard.writeText(ubSessionString);
+      onToast('TG_SESSION_STRING nusxalandi!', 'success');
+    } catch {
+      const el = document.getElementById('ub-session-box') as HTMLTextAreaElement | null;
+      if (el) {
+        el.focus();
+        el.select();
+        document.execCommand('copy');
+        onToast('TG_SESSION_STRING nusxalandi!', 'success');
+      }
+    }
+  };
 
   const adjustBal = async (userId: number, delta: number) => {
     try {
@@ -107,7 +174,7 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
       </div>
 
       <div className="seg-tabs" style={{ overflowX: 'auto' }}>
-        {(['overview', 'users', 'cases', 'withdrawals', 'promos'] as const).map((t) => (
+        {(['overview', 'users', 'cases', 'withdrawals', 'promos', 'userbot'] as const).map((t) => (
           <button
             key={t}
             className={`seg-tab ${tab === t ? 'active' : ''}`}
@@ -291,6 +358,150 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'userbot' && (
+        <div className="col" style={{ gap: 10 }}>
+          <div className="panel col" style={{ gap: 8 }}>
+            <div className="row-between">
+              <div className="row" style={{ gap: 8 }}>
+                <Bot size={18} color="#38bdf8" />
+                <span style={{ fontWeight: 800 }}>@{userbotStatus?.relayerUsername || 'EpickV2'} Userbot</span>
+              </div>
+              <span
+                className="pill-stat"
+                style={{
+                  color: userbotStatus?.active ? '#4ade80' : '#fbbf24',
+                  gap: 4,
+                }}
+              >
+                {userbotStatus?.active ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
+                {userbotStatus?.active ? 'Faol' : 'Ulanmagan'}
+              </span>
+            </div>
+
+            <div className="col" style={{ gap: 5, fontSize: 12 }}>
+              <div className="row-between">
+                <span className="muted">TG_API_ID / TG_API_HASH</span>
+                <span style={{ fontWeight: 700, color: userbotStatus?.apiConfigured ? '#4ade80' : '#f87171' }}>
+                  {userbotStatus?.apiConfigured ? 'Kiritilgan' : 'Kiritilmagan'}
+                </span>
+              </div>
+              <div className="row-between">
+                <span className="muted">TG_SESSION_STRING (Render Env)</span>
+                <span style={{ fontWeight: 700, color: userbotStatus?.hasSessionString ? '#4ade80' : '#fbbf24' }}>
+                  {userbotStatus?.hasSessionString ? 'Saqlangan' : 'Saqlanmagan'}
+                </span>
+              </div>
+              <div className="row-between">
+                <span className="muted">Aktiv sessiya fayli</span>
+                <span style={{ fontWeight: 700, color: userbotStatus?.hasSessionFile ? '#4ade80' : '#94a3b8' }}>
+                  {userbotStatus?.hasSessionFile ? 'Bor' : "Yo'q"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel col" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <KeyRound size={16} color="#a855f7" />
+              <div style={{ fontWeight: 800 }}>Userbot Login va Session olish</div>
+            </div>
+
+            {ubStep === 'phone' && (
+              <>
+                <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+                  Render Free’da Shell yo‘qligi sababli shu yerdan `@EpickV2` ga kirib, `TG_SESSION_STRING` kodini olishingiz mumkin.
+                </div>
+                <input
+                  className="input-field"
+                  value={ubPhone}
+                  onChange={(e) => setUbPhone(e.target.value)}
+                  placeholder="+2348104792386"
+                />
+                <button
+                  className="btn-primary"
+                  disabled={ubBusy || !userbotStatus?.apiConfigured}
+                  onClick={sendUserbotCode}
+                >
+                  <Send size={15} /> {ubBusy ? 'Yuborilmoqda...' : 'Telegram kodi yuborish'}
+                </button>
+              </>
+            )}
+
+            {ubStep === 'code' && (
+              <>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  <b>{ubPhone}</b> raqamiga kelgan Telegram kodini kiriting:
+                </div>
+                <input
+                  className="input-field"
+                  value={ubCode}
+                  onChange={(e) => setUbCode(e.target.value)}
+                  placeholder="Masalan: 12345"
+                  inputMode="numeric"
+                />
+                {ubNeedsPassword && (
+                  <input
+                    className="input-field"
+                    type="password"
+                    value={ubPassword}
+                    onChange={(e) => setUbPassword(e.target.value)}
+                    placeholder="2FA bulutli parol"
+                  />
+                )}
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn-primary btn-green" disabled={ubBusy} onClick={verifyUserbotCode}>
+                    <Check size={15} /> {ubBusy ? 'Tekshirilmoqda...' : 'Tasdiqlash'}
+                  </button>
+                  <button
+                    className="btn-primary"
+                    style={{ background: 'rgba(255,255,255,0.08)', maxWidth: 110 }}
+                    disabled={ubBusy}
+                    onClick={() => setUbStep('phone')}
+                  >
+                    Orqaga
+                  </button>
+                </div>
+              </>
+            )}
+
+            {ubStep === 'done' && (
+              <>
+                <div className="row" style={{ gap: 6, color: '#4ade80', fontWeight: 800, fontSize: 13 }}>
+                  <CheckCircle2 size={16} /> Ulandi: {ubAccountInfo}
+                </div>
+                <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+                  `@EpickV2` 5–10 soniyada ishga tushadi. Render Free’da server qayta ishga tushganda o‘chib ketmasligi uchun quyidagi kodni nusxalab Render &rarr; <b>Environment</b> &rarr; <b>TG_SESSION_STRING</b> ga qo‘shib saqlang:
+                </div>
+                <textarea
+                  id="ub-session-box"
+                  readOnly
+                  rows={4}
+                  className="input-field"
+                  style={{ fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-all' }}
+                  value={ubSessionString}
+                />
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn-primary" onClick={copySessionString}>
+                    <Copy size={15} /> TG_SESSION_STRING nusxalash
+                  </button>
+                  <button
+                    className="btn-primary"
+                    style={{ background: 'rgba(255,255,255,0.08)', maxWidth: 110 }}
+                    onClick={() => {
+                      setUbStep('phone');
+                      setUbCode('');
+                      setUbPassword('');
+                    }}
+                  >
+                    Qayta
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

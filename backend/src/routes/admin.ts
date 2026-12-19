@@ -1,10 +1,16 @@
+import { spawn } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { adminMiddleware, authMiddleware, type AuthedRequest } from '../auth/telegramAuth.js';
+import { config } from '../config.js';
 import { db, adjustUserBalance, getSetting, getUserById, roundTon, setSetting } from '../db/database.js';
 import { getAllCases, getAllGifts } from '../services/giftCatalog.js';
 import { notifyUserViaBot } from '../bot/telegramBot.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const adminRouter = Router();
 
 adminRouter.use(authMiddleware, adminMiddleware);
@@ -222,4 +228,125 @@ adminRouter.post('/settings', (req, res) => {
   if (sellBackPct !== undefined) setSetting('sell_back_pct', String(sellBackPct));
   if (maintenanceMode !== undefined) setSetting('maintenance_mode', String(Boolean(maintenanceMode)));
   res.json({ ok: true });
+});
+
+function resolveUserbotPaths() {
+  const repoRoot = path.resolve(__dirname, '../../..');
+  const scriptCandidates = ['/app/userbot/web_auth.py', path.join(repoRoot, 'userbot/web_auth.py')];
+  const pythonCandidates = [
+    '/app/userbot/.venv/bin/python',
+    path.join(repoRoot, 'userbot/.venv/bin/python'),
+    'python3',
+  ];
+  const scriptPath = scriptCandidates.find((p) => fs.existsSync(p)) || scriptCandidates[1];
+  const pythonBin = pythonCandidates.find((p) => p === 'python3' || fs.existsSync(p)) || 'python3';
+  const sessionBase =
+    (process.env.TG_SESSION_NAME || '').trim() ||
+    (fs.existsSync('/var/data') ? '/var/data/epickv2_relayer' : path.join(repoRoot, 'userbot/epickv2_relayer'));
+  return { scriptPath, pythonBin, sessionFile: `${sessionBase}.session` };
+}
+
+function runUserbotWebAuth(action: 'send-code' | 'verify-code', payload: Record<string, unknown>): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const { scriptPath, pythonBin } = resolveUserbotPaths();
+    if (!fs.existsSync(scriptPath)) {
+      reject(new Error('web_auth.py script not found on server'));
+      return;
+    }
+    const child = spawn(pythonBin, [scriptPath, action], {
+      env: process.env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(new Error('Telegram javob bermadi (timeout). Qayta urinib ko‘ring.'));
+    }, 45000);
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', () => {
+      clearTimeout(timer);
+      const lines = stdout
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const lastLine = lines[lines.length - 1] || '';
+      try {
+        resolve(JSON.parse(lastLine));
+      } catch {
+        reject(new Error(stderr.trim() || lastLine || 'Userbot auth script failed'));
+      }
+    });
+
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+  });
+}
+
+// GET /api/admin/userbot/status
+adminRouter.get('/userbot/status', (_req, res) => {
+  const { sessionFile } = resolveUserbotPaths();
+  const apiConfigured = Boolean((process.env.TG_API_ID || '').trim() && (process.env.TG_API_HASH || '').trim());
+  const hasSessionString = Boolean((process.env.TG_SESSION_STRING || '').trim());
+  const hasSessionFile = fs.existsSync(sessionFile);
+
+  res.json({
+    relayerUsername: config.giftRelayerUsername,
+    apiConfigured,
+    hasSessionString,
+    hasSessionFile,
+    active: apiConfigured && (hasSessionString || hasSessionFile),
+  });
+});
+
+// POST /api/admin/userbot/send-code
+adminRouter.post('/userbot/send-code', async (req, res) => {
+  const phone = String(req.body?.phone || '').trim();
+  if (!phone) {
+    res.status(400).json({ error: 'Telefon raqamni kiriting' });
+    return;
+  }
+  try {
+    const result = await runUserbotWebAuth('send-code', { phone });
+    if (!result?.ok) {
+      res.status(400).json({ error: result?.error || 'Kod yuborilmadi' });
+      return;
+    }
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Kod yuborishda xato' });
+  }
+});
+
+// POST /api/admin/userbot/verify-code
+adminRouter.post('/userbot/verify-code', async (req, res) => {
+  const code = String(req.body?.code || '').trim();
+  const password = String(req.body?.password || '').trim();
+  if (!code && !password) {
+    res.status(400).json({ error: 'Telegram kodini kiriting' });
+    return;
+  }
+  try {
+    const result = await runUserbotWebAuth('verify-code', { code, password });
+    if (!result?.ok) {
+      res.status(400).json({
+        error: result?.error || 'Tasdiqlashda xato',
+        needsPassword: Boolean(result?.needsPassword),
+      });
+      return;
+    }
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Tasdiqlashda xato' });
+  }
 });

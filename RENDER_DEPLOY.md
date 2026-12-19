@@ -19,9 +19,13 @@ Blueprint ekranida faqat quyidagi maxfiy qiymatlarni kiriting (qolgan barchasi �
 - `TG_API_HASH` — `my.telegram.org` dan olingan API Hash *(Userbot uchun)*
 - `TG_SESSION_STRING` — `@EpickV2` Telethon StringSession *(ixtiyoriy — Userbotni 24/7 ishlatish uchun)*
 
-## 3-qadam: Deploy!
+## 3-qadam: Deploy va `@EpickV2` Userbot'ni ulash
 - **Apply / Deploy** tugmasini bosing (Docker build ~3–4 daqiqa davom etadi).
 - Deploy tugagach, Render sizga **`https://epic-uz.onrender.com`** kabi HTTPS manzil beradi.
-- Bot yoqilishi bilan **`@uz_epic_bot`** ning **Menu Button ("Open App")** va `/start` tugmasi o'sha HTTPS manzilga **avtomatik** sozlanadi!
+- Bot yoqilishi bilan **`@uz_epic_bot`** ning **Menu Button ("start")** va `/start` tugmasi o'sha HTTPS manzilga **avtomatik** sozlanadi!
+- **Render Free tarifida Userbot (`@EpickV2`) ni ulash (Shell kerak emas!):**
+  1. `@uz_epic_bot` -> Mini App -> **Admin Panel** -> **Userbot** bo'limiga kiring (faqat Admin ID `7559431670` ko'ra oladi).
+  2. `+2348104792386` raqamiga **Telegram kodi yuborish** -> kodni kiritib **Tasdiqlash** bosing.
+  3. Chiqqan `TG_SESSION_STRING` kodini **Nusxalash** bosib, Render -> **Environment** -> `TG_SESSION_STRING` ga qo'shib **Save** bosing.
 
-> **Muhim eslatma:** Render'da deploy bo'lgach, ushbu test VM'dagi eski `@uz_epic_bot` polling'i bilan to'qnashuv (`409 Conflict`) bo'lmasligi uchun faqat bitta serverda botni ishlatish kerak. Render ishga tushganidan so'ng menga aytsangiz, bu yerdagi vaqtinchalik serverni o'chirib qo'yaman!
+> **Eslatma (Render Free haqida):** Render Free tarifida server 15 daqiqa faoliyatsiz qolsa uxlaydi va Persistent Disk yo'qligi sababli SQLite bazasi qayta ishga tushganda yangilanadi. Doimiy 24/7 ishlashi va foydalanuvchi ma'lumotlari saqlanishi uchun Render **Starter (\$7/oy)** tarifiga o'tish tavsiya etiladi.
