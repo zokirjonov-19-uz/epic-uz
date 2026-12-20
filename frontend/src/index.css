@@ -2481,6 +2481,15 @@ button {
   background: transparent;
   border: none;
 }
+.tvt-ball-trail-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(186, 230, 253, 0.35) 65%, transparent 100%);
+  z-index: 6;
+  pointer-events: none;
+  filter: blur(1px);
+}
 .tvt-white-ball-wrap {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -2494,6 +2503,9 @@ button {
   background: radial-gradient(circle at 38% 35%, #ffffff 0%, #f0f9ff 62%, #cbd5e1 100%);
   box-shadow: 0 0 18px 6px rgba(255, 255, 255, 0.88), 0 0 36px 10px rgba(186, 230, 253, 0.45);
   will-change: transform;
+}
+.tvt-white-ball.wall-hit {
+  box-shadow: 0 0 24px 10px rgba(255, 255, 255, 1), 0 0 44px 14px rgba(125, 211, 252, 0.78);
 }
 .tvt-result-pill {
   padding: 5px 14px;

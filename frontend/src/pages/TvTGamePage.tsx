@@ -14,12 +14,126 @@ interface TvTGamePageProps {
   onToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
 
+interface TrailDot {
+  xPct: number;
+  yPct: number;
+  opacity: number;
+  size: number;
+}
+
 interface OrbPos {
   visible: boolean;
   xPct: number;
   yPct: number;
-  scale: number;
+  scaleX: number;
+  scaleY: number;
+  angleDeg: number;
   landed: boolean;
+  wallFlash: boolean;
+  trail: TrailDot[];
+}
+
+interface SimFrame {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  wallHit: boolean;
+}
+
+/**
+ * Deterministic 2D rigid-body arena simulation:
+ * Launches the luminous ball fast from center, bounces realistically off all 4 walls
+ * with friction deceleration, and lands smoothly at the exact server-decided (targetX, targetY).
+ */
+function buildArenaBallFrames(roundId: number, targetX: number, targetY: number, durationMs: number): SimFrame[] {
+  const MIN_X = 7;
+  const MAX_X = 93;
+  const MIN_Y = 16;
+  const MAX_Y = 82;
+  const FPS = 60;
+  const totalFrames = Math.max(60, Math.round((durationMs / 1000) * FPS));
+  const friction = 0.9825;
+  const restitution = 0.92;
+
+  const simulate = (vx0: number, vy0: number) => {
+    let x = 50;
+    let y = 48;
+    let vx = vx0;
+    let vy = vy0;
+    let bounces = 0;
+    const frames: SimFrame[] = [];
+
+    for (let i = 0; i <= totalFrames; i++) {
+      let wallHit = false;
+      x += vx;
+      y += vy;
+
+      if (x < MIN_X) {
+        x = MIN_X + (MIN_X - x);
+        vx = Math.abs(vx) * restitution;
+        wallHit = true;
+        bounces++;
+      } else if (x > MAX_X) {
+        x = MAX_X - (x - MAX_X);
+        vx = -Math.abs(vx) * restitution;
+        wallHit = true;
+        bounces++;
+      }
+
+      if (y < MIN_Y) {
+        y = MIN_Y + (MIN_Y - y);
+        vy = Math.abs(vy) * restitution;
+        wallHit = true;
+        bounces++;
+      } else if (y > MAX_Y) {
+        y = MAX_Y - (y - MAX_Y);
+        vy = -Math.abs(vy) * restitution;
+        wallHit = true;
+        bounces++;
+      }
+
+      vx *= friction;
+      vy *= friction;
+      frames.push({ x, y, vx, vy, wallHit });
+    }
+    return { frames, endX: x, endY: y, bounces };
+  };
+
+  // Search 48 deterministic launch vectors to find one that naturally stops closest to (targetX, targetY)
+  let best = simulate(3.2, 2.2);
+  let bestScore = Infinity;
+  const seedBase = (roundId * 2654435761) >>> 0;
+
+  for (let i = 0; i < 48; i++) {
+    const h = ((seedBase + i * 2246822519) >>> 0) / 0xffffffff;
+    const h2 = ((seedBase + i * 3266489917 + 97) >>> 0) / 0xffffffff;
+    const dirX = i % 2 === 0 ? 1 : -1;
+    const dirY = i % 4 < 2 ? 1 : -1;
+    const vx0 = dirX * (2.5 + h * 1.9);
+    const vy0 = dirY * (1.7 + h2 * 1.8);
+    const sim = simulate(vx0, vy0);
+    const dist = Math.hypot(sim.endX - targetX, sim.endY - targetY);
+    const bouncePenalty = sim.bounces < 4 ? 40 : 0;
+    const score = dist + bouncePenalty;
+    if (score < bestScore) {
+      bestScore = score;
+      best = sim;
+    }
+  }
+
+  // Apply a tiny smoothstep drift over the second half so it lands strictly on (targetX, targetY)
+  const dx = targetX - best.endX;
+  const dy = targetY - best.endY;
+
+  return best.frames.map((f, idx) => {
+    const t = idx / totalFrames;
+    const u = Math.max(0, Math.min(1, (t - 0.42) / 0.58));
+    const smooth = u * u * (3 - 2 * u);
+    const x = Math.max(MIN_X, Math.min(MAX_X, f.x + dx * smooth));
+    const y = Math.max(MIN_Y, Math.min(MAX_Y, f.y + dy * smooth));
+    return { x, y, vx: f.vx, vy: f.vy, wallHit: f.wallHit };
+  });
 }
 
 /** 1:1 Cute Ice / Fire Robot Avatar matching @epic_gift_bot Screenshots */
@@ -60,8 +174,12 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
     visible: false,
     xPct: 50,
     yPct: 48,
-    scale: 1,
+    scaleX: 1,
+    scaleY: 1,
+    angleDeg: 0,
     landed: false,
+    wallFlash: false,
+    trail: [],
   });
   const animRef = useRef<number | null>(null);
   const animRoundRef = useRef<number>(0);
@@ -77,22 +195,43 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
     };
   }, []);
 
-  // 60fps Luminous White Ball/Orb Toss matching @epic_gift_bot Screenshots 6 & 8
+  // 60fps 2D Wall-Bouncing Luminous White Ball Physics matching @epic_gift_bot
   useEffect(() => {
     if (!state) return;
 
     if (state.phase === 'countdown') {
       if (animRef.current) cancelAnimationFrame(animRef.current);
       animRoundRef.current = 0;
-      setOrb({ visible: false, xPct: 50, yPct: 48, scale: 1, landed: false });
+      setOrb({
+        visible: false,
+        xPct: 50,
+        yPct: 48,
+        scaleX: 1,
+        scaleY: 1,
+        angleDeg: 0,
+        landed: false,
+        wallFlash: false,
+        trail: [],
+      });
       return;
     }
 
     const targetX = state.stoneLandingPct ?? (state.winningTeam === 'ice' ? 24 : 76);
+    const targetY = 48;
 
     if (state.phase === 'result') {
       if (animRef.current) cancelAnimationFrame(animRef.current);
-      setOrb({ visible: true, xPct: targetX, yPct: 48, scale: 1.05, landed: true });
+      setOrb({
+        visible: true,
+        xPct: targetX,
+        yPct: targetY,
+        scaleX: 1,
+        scaleY: 1,
+        angleDeg: 0,
+        landed: true,
+        wallFlash: false,
+        trail: [],
+      });
       return;
     }
 
@@ -100,24 +239,67 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
       animRoundRef.current = state.roundId;
       if (animRef.current) cancelAnimationFrame(animRef.current);
 
-      const durationMs = 3400;
+      const durationMs = 3500;
+      const frames = buildArenaBallFrames(state.roundId, targetX, targetY, durationMs);
+      const lastIdx = frames.length - 1;
       const startTime = performance.now();
-      const startX = 50;
+      let lastHapticAt = 0;
 
       const step = (now: number) => {
         const elapsed = now - startTime;
         const t = Math.min(1, elapsed / durationMs);
-        const ease = 1 - Math.pow(1 - t, 3);
-        const swayAmp = 34 * Math.pow(1 - t, 1.55);
-        const sway = Math.sin(t * Math.PI * 5.5) * swayAmp;
-        const xPct = Math.max(10, Math.min(90, startX + (targetX - startX) * ease + sway));
+        const exactIdx = t * lastIdx;
+        const i0 = Math.min(lastIdx, Math.floor(exactIdx));
+        const i1 = Math.min(lastIdx, i0 + 1);
+        const frac = exactIdx - i0;
 
-        const bounceEnvelope = Math.pow(1 - t, 1.35);
-        const bounceWave = Math.abs(Math.sin(t * Math.PI * 3.5));
-        const yPct = 48 - bounceWave * 32 * bounceEnvelope;
-        const scale = 1 + bounceWave * 0.24 * bounceEnvelope;
+        const f0 = frames[i0];
+        const f1 = frames[i1];
+        const xPct = f0.x + (f1.x - f0.x) * frac;
+        const yPct = f0.y + (f1.y - f0.y) * frac;
+        const vx = f0.vx + (f1.vx - f0.vx) * frac;
+        const vy = f0.vy + (f1.vy - f0.vy) * frac;
+        const speed = Math.hypot(vx, vy);
 
-        setOrb({ visible: true, xPct, yPct, scale, landed: t >= 1 });
+        // Subtle aerodynamic stretch when moving fast, crisp sphere as it stops
+        const stretch = Math.min(0.22, speed * 0.055);
+        const scaleX = 1 + stretch;
+        const scaleY = 1 - stretch * 0.45;
+        const angleDeg = speed > 0.08 ? (Math.atan2(vy, vx) * 180) / Math.PI : 0;
+
+        // Build fading comet motion trail from recent frames
+        const trail: TrailDot[] = [];
+        const speedAlpha = Math.min(1, speed / 1.4);
+        if (speedAlpha > 0.08 && t < 0.98) {
+          for (let k = 1; k <= 6; k++) {
+            const ti = Math.max(0, i0 - k * 2);
+            const tf = frames[ti];
+            trail.push({
+              xPct: tf.x,
+              yPct: tf.y,
+              opacity: ((7 - k) / 7) * 0.52 * speedAlpha,
+              size: Math.max(7, 20 - k * 2.2),
+            });
+          }
+        }
+
+        const wallFlash = Boolean(f0.wallHit || f1.wallHit);
+        if (wallFlash && now - lastHapticAt > 160) {
+          lastHapticAt = now;
+          triggerHaptic('light');
+        }
+
+        setOrb({
+          visible: true,
+          xPct,
+          yPct,
+          scaleX,
+          scaleY,
+          angleDeg,
+          landed: t >= 1,
+          wallFlash,
+          trail,
+        });
 
         if (t < 1) {
           animRef.current = requestAnimationFrame(step);
@@ -295,7 +477,21 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
             </svg>
           )}
 
-          {/* 1:1 Luminous White Ball ("Top") matching Screenshots 6 & 8 */}
+          {/* 1:1 Luminous White Ball ("Top") with 2D wall-bounce motion trail */}
+          {orb.visible &&
+            orb.trail.map((dot, idx) => (
+              <div
+                key={idx}
+                className="tvt-ball-trail-dot"
+                style={{
+                  left: `${dot.xPct}%`,
+                  top: `${dot.yPct}%`,
+                  width: dot.size,
+                  height: dot.size,
+                  opacity: dot.opacity,
+                }}
+              />
+            ))}
           {orb.visible && (
             <div
               className={`tvt-white-ball-wrap ${orb.landed ? 'landed' : ''}`}
@@ -308,8 +504,10 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
                 />
               )}
               <div
-                className="tvt-white-ball"
-                style={{ transform: `scale(${orb.scale})` }}
+                className={`tvt-white-ball ${orb.wallFlash ? 'wall-hit' : ''}`}
+                style={{
+                  transform: `rotate(${orb.angleDeg}deg) scale(${orb.scaleX}, ${orb.scaleY})`,
+                }}
               />
             </div>
           )}
