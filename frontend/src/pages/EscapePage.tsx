@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, History, Minus, Plus, ShieldCheck, Trophy } from 'lucide-react';
+import { Check, Copy, History, Minus, Plus, ShieldCheck, Trophy, X } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { TonIcon } from '../components/TonIcon';
 import { playClick, playLose, playPeg, playWin } from '../utils/sound';
@@ -236,6 +236,7 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
   const [outcome, setOutcome] = useState<{ won: boolean; multiplier: number; payout: number; bet: number } | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'win' | 'lose'>('all');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<EscapeMode>('lite');
@@ -935,102 +936,188 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
         </button>
       </div>
 
-      {/* Quick Bet Presets */}
-      <div className="quick-bets">
+      {/* Quick Bet Presets — Clean 6-pill responsive grid */}
+      <div className="escape-quick-row">
         {[0.1, 0.5, 1, 5, 10].map((val) => (
           <button
             key={val}
+            type="button"
             disabled={playing}
-            className="quick-bet-btn"
+            className={`escape-quick-chip ${Math.abs(betVal - val) < 0.001 ? 'active' : ''}`}
             onClick={() => {
               playClick();
               setBetInput(String(val));
             }}
           >
-            {val} TON
+            {val}
           </button>
         ))}
         <button
+          type="button"
           disabled={playing}
-          className="quick-bet-btn"
+          className="escape-quick-chip accent"
           onClick={() => {
             playClick();
             const doubled = Math.min(user?.balance || 500, Math.round(betVal * 2 * 100) / 100);
             setBetInput(String(Math.max(0.1, doubled)));
           }}
         >
-          2x
+          2×
         </button>
       </div>
 
-      {/* Provably Fair Recent Rounds History */}
-      {showHistory && (
-        <div className="panel col" style={{ gap: 8 }}>
-          <div className="row-between">
-            <div className="row" style={{ gap: 6, fontWeight: 800, fontSize: 13 }}>
-              <ShieldCheck size={15} color="#4ade80" />
-              <span>Recent Escape Rounds</span>
-            </div>
-            <span className="muted" style={{ fontSize: 11 }}>Provably Fair SHA-256</span>
-          </div>
+      {/* Escape History & Provably Fair Modal Overlay (triggered by clock icon) */}
+      {showHistory && (() => {
+        const allRounds = escapeState?.recentRounds || [];
+        const wins = allRounds.filter((r) => r.won);
+        const losses = allRounds.filter((r) => !r.won);
+        const totalBet = allRounds.reduce((s, r) => s + r.bet, 0);
+        const totalWon = wins.reduce((s, r) => s + r.payout, 0);
+        const visibleRounds =
+          historyFilter === 'win' ? wins : historyFilter === 'lose' ? losses : allRounds;
 
-          {(!escapeState?.recentRounds || escapeState.recentRounds.length === 0) ? (
-            <div className="muted" style={{ textAlign: 'center', padding: '12px 0', fontSize: 12 }}>
-              Hali raundlar yo‘q
-            </div>
-          ) : (
-            <div className="col" style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
-              {escapeState.recentRounds.map((r) => (
-                <div
-                  key={r.id}
-                  className="row-between"
-                  style={{
-                    padding: '7px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${r.won ? 'rgba(74,222,128,0.22)' : 'rgba(248,113,113,0.18)'}`,
-                  }}
-                >
-                  <div className="col" style={{ gap: 2 }}>
-                    <div className="row" style={{ gap: 6 }}>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 900,
-                          textTransform: 'uppercase',
-                          color: DEFAULT_MODES[r.mode]?.accentColor || '#4ade80',
-                        }}
-                      >
-                        {r.mode}
-                      </span>
-                      <span style={{ fontSize: 12, fontWeight: 800 }}>
-                        {r.bounces} bounce{r.bounces === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                    <span className="muted" style={{ fontSize: 10, fontFamily: 'monospace' }}>
-                      Hash: {shortHash(r.commitHash)}
-                    </span>
-                  </div>
-                  <div className="col" style={{ alignItems: 'flex-end', gap: 2 }}>
-                    <span
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 900,
-                        color: r.won ? '#4ade80' : '#f87171',
-                      }}
-                    >
-                      {r.won ? `+${r.payout.toFixed(2)} TON` : `-${r.bet.toFixed(2)} TON`}
-                    </span>
-                    <span className="muted" style={{ fontSize: 10 }}>
-                      {r.won ? `x${r.multiplier.toFixed(2)}` : 'Skull zone'}
-                    </span>
+        return (
+          <div
+            className="modal-backdrop"
+            style={{ zIndex: 90, alignItems: 'flex-end' }}
+            onClick={() => setShowHistory(false)}
+          >
+            <div className="escape-history-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="row-between">
+                <div className="row" style={{ gap: 8 }}>
+                  <ShieldCheck size={18} color="#4ade80" />
+                  <div>
+                    <div style={{ fontWeight: 900, fontSize: 15 }}>Escape Tarixi</div>
+                    <div className="muted" style={{ fontSize: 11 }}>Tikish, yutuq va yutqazishlar</div>
                   </div>
                 </div>
-              ))}
+                <button
+                  type="button"
+                  className="back-btn"
+                  style={{ width: 32, height: 32 }}
+                  onClick={() => setShowHistory(false)}
+                  aria-label="Close history"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Summary Metrics */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+                <div className="escape-stat-box">
+                  <span className="muted" style={{ fontSize: 10 }}>Tikilgan</span>
+                  <span style={{ fontWeight: 900, fontSize: 13 }}>{totalBet.toFixed(2)} TON</span>
+                </div>
+                <div className="escape-stat-box win">
+                  <span style={{ fontSize: 10, color: '#86efac' }}>Yutuq ({wins.length})</span>
+                  <span style={{ fontWeight: 900, fontSize: 13, color: '#4ade80' }}>+{totalWon.toFixed(2)}</span>
+                </div>
+                <div className="escape-stat-box lose">
+                  <span style={{ fontSize: 10, color: '#fca5a5' }}>Yutqazish ({losses.length})</span>
+                  <span style={{ fontWeight: 900, fontSize: 13, color: '#f87171' }}>{losses.length} ta</span>
+                </div>
+              </div>
+
+              {/* Filter Tabs */}
+              <div className="seg-tabs">
+                <button
+                  type="button"
+                  className={`seg-tab ${historyFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setHistoryFilter('all')}
+                >
+                  Barchasi ({allRounds.length})
+                </button>
+                <button
+                  type="button"
+                  className={`seg-tab ${historyFilter === 'win' ? 'active' : ''}`}
+                  onClick={() => setHistoryFilter('win')}
+                >
+                  Yutuq ({wins.length})
+                </button>
+                <button
+                  type="button"
+                  className={`seg-tab ${historyFilter === 'lose' ? 'active' : ''}`}
+                  onClick={() => setHistoryFilter('lose')}
+                >
+                  Yutqazish ({losses.length})
+                </button>
+              </div>
+
+              {visibleRounds.length === 0 ? (
+                <div className="muted" style={{ textAlign: 'center', padding: '24px 0', fontSize: 13 }}>
+                  Hali yozuvlar yo‘q
+                </div>
+              ) : (
+                <div className="col" style={{ gap: 6, maxHeight: '46vh', overflowY: 'auto' }}>
+                  {visibleRounds.map((r) => {
+                    const dt = new Date(r.createdAt);
+                    const timeStr = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+                    return (
+                      <div
+                        key={r.id}
+                        className="row-between"
+                        style={{
+                          padding: '9px 11px',
+                          borderRadius: 12,
+                          background: 'rgba(255,255,255,0.04)',
+                          border: `1px solid ${r.won ? 'rgba(74,222,128,0.24)' : 'rgba(248,113,113,0.2)'}`,
+                        }}
+                      >
+                        <div className="col" style={{ gap: 3 }}>
+                          <div className="row" style={{ gap: 6 }}>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 900,
+                                textTransform: 'uppercase',
+                                color: DEFAULT_MODES[r.mode]?.accentColor || '#4ade80',
+                              }}
+                            >
+                              {r.mode}
+                            </span>
+                            <span style={{ fontSize: 12, fontWeight: 800 }}>
+                              Tikish: {r.bet.toFixed(2)} TON
+                            </span>
+                            <span className="muted" style={{ fontSize: 10 }}>{timeStr}</span>
+                          </div>
+                          <div className="row" style={{ gap: 8 }}>
+                            <span className="muted" style={{ fontSize: 10 }}>
+                              {r.bounces} bounce
+                            </span>
+                            <span className="muted" style={{ fontSize: 10, fontFamily: 'monospace' }}>
+                              Hash: {shortHash(r.commitHash)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="col" style={{ alignItems: 'flex-end', gap: 2 }}>
+                          <span
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 900,
+                              color: r.won ? '#4ade80' : '#f87171',
+                            }}
+                          >
+                            {r.won ? `+${r.payout.toFixed(2)} TON` : `-${r.bet.toFixed(2)} TON`}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              color: r.won ? '#86efac' : '#fca5a5',
+                            }}
+                          >
+                            {r.won ? `YUTUQ • x${r.multiplier.toFixed(2)}` : 'YUTQAZISH'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

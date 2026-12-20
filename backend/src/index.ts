@@ -25,6 +25,7 @@ async function bootstrap() {
   const { PvpEngine } = await import('./games/pvpEngine.js');
   const { TvtEngine } = await import('./games/tvtEngine.js');
   const { RaceEngine } = await import('./games/raceEngine.js');
+  const { ArenaEngine } = await import('./games/arenaEngine.js');
   const { apiRouter } = await import('./routes/api.js');
   const { adminRouter } = await import('./routes/admin.js');
   const { userbotRouter } = await import('./routes/userbot.js');
@@ -65,6 +66,7 @@ async function bootstrap() {
   const pvp = new PvpEngine(io);
   const tvt = new TvtEngine(io);
   const race = new RaceEngine(io);
+  const arena = new ArenaEngine(io);
 
   // 3b. Sync live Telegram NFT Gift floor prices (MRKT / Portals / Getgems / Fragment) & rebalance paid case tiers
   startLivePriceSync(io, () => {
@@ -78,6 +80,7 @@ async function bootstrap() {
     socket.emit('pvp:state', pvp.getState());
     socket.emit('tvt:state', tvt.getState());
     socket.emit('race:state', race.getState());
+    socket.emit('arena:state', arena.getState());
   });
 
   // 5. API routes & dynamic TonConnect manifest
@@ -119,8 +122,9 @@ async function bootstrap() {
       iconUrl: `${origin}/gifts/diamond_ring.webp`,
     });
   });
+
   app.use('/api', apiRouter);
-  app.use('/api/games', createGamesRouter({ rocket, pvp, tvt, race }));
+  app.use('/api/games', createGamesRouter({ rocket, pvp, tvt, race, arena }));
   app.use('/api/admin', adminRouter);
   app.use('/api/userbot', userbotRouter);
 

@@ -2993,4 +2993,828 @@ button {
   box-shadow: none;
   cursor: not-allowed;
 }
+.escape-history-btn {
+  z-index: 12;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.escape-history-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.16);
+}
+.escape-quick-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.escape-quick-chip {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  border-radius: 11px;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.escape-quick-chip.active {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fde047;
+}
+.escape-quick-chip.accent {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #e9d5ff;
+}
+.escape-quick-chip:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.escape-history-sheet {
+  width: 100%;
+  max-width: 440px;
+  border-radius: 22px 22px 0 0;
+  background: #141621;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 18px 15px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 -10px 42px rgba(0, 0, 0, 0.72);
+}
+.escape-stat-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.escape-stat-box.win {
+  background: rgba(34, 197, 94, 0.09);
+  border-color: rgba(74, 222, 128, 0.25);
+}
+.escape-stat-box.lose {
+  background: rgba(239, 68, 68, 0.09);
+  border-color: rgba(248, 113, 113, 0.25);
+}
+
+/* ==================== 1:1 EPIC GIFT PLAY HUB CARDS ==================== */
+.epic-hot-pill,
+.epic-new-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+.epic-card-foot {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+}
+
+/* 1. Upgrade Wide Card */
+.epic-card-upgrade {
+  background: linear-gradient(120deg, #16c73e 0%, #37e359 48%, #159936 100%) !important;
+  min-height: 138px;
+  padding: 15px 16px !important;
+}
+.ph-epic-upgrade {
+  position: relative;
+  width: 120px;
+  height: 114px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ph-up-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+.ph-up-ring.r2 { width: 138px; height: 138px; }
+.ph-up-ring.r3 { width: 176px; height: 176px; }
+.ph-up-arc-svg {
+  position: relative;
+  z-index: 1;
+}
+.ph-up-center-gift {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-up-pct-pill {
+  position: absolute;
+  bottom: 2px;
+  z-index: 3;
+  background: #ffffff;
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 2px 10px;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
+}
+
+/* 2. Race Card */
+.epic-card-race {
+  background: linear-gradient(165deg, #4c3a94 0%, #241b44 55%, #161426 100%) !important;
+  min-height: 174px;
+  padding: 12px !important;
+}
+.ph-epic-race {
+  position: relative;
+  width: 100%;
+  height: 98px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.ph-race-sun {
+  position: absolute;
+  top: 2px;
+  left: 26%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fb7185 0%, #fda4af 70%, transparent 100%);
+  opacity: 0.9;
+}
+.ph-race-skyline {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 0 6px;
+}
+.ph-race-skyline span {
+  background: #171329;
+  border-radius: 2px 2px 0 0;
+  display: inline-block;
+}
+.ph-race-track {
+  position: relative;
+  z-index: 3;
+  background: rgba(21, 18, 40, 0.94);
+  border-radius: 8px;
+  padding: 4px 14px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.ph-race-checkered {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 4px;
+  width: 8px;
+  background-image: linear-gradient(45deg, rgba(255,255,255,0.45) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255,255,255,0.45) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.45) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.45) 75%);
+  background-size: 6px 6px;
+  background-position: 0 0, 0 3px, 3px -3px, -3px 0;
+}
+.ph-epic-lane {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.14);
+}
+.ph-epic-lane:last-child { border-bottom: none; }
+.ph-epic-lane.l1 { justify-content: flex-end; padding-right: 12px; }
+.ph-epic-lane.l2 { justify-content: flex-end; padding-right: 4px; background: rgba(56, 189, 248, 0.18); border-radius: 4px; }
+.ph-epic-lane.l3 { justify-content: flex-end; padding-right: 18px; }
+.ph-epic-mult-tag {
+  position: absolute;
+  left: 34%;
+  background: #ffffff;
+  color: #16a34a;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 6px;
+  transform: rotate(-8deg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* 3. Mines Card */
+.epic-card-mines {
+  background: linear-gradient(155deg, #0ea5e9 0%, #0284c7 52%, #0369a1 100%) !important;
+  min-height: 174px;
+  padding: 12px !important;
+}
+.ph-epic-mines {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  gap: 5px;
+  margin: 0 auto;
+}
+.ph-epic-mine-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 100%);
+  box-shadow: inset 0 -2px 0 rgba(3, 105, 161, 0.35), 0 3px 6px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-epic-mine-tile.gem {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  box-shadow: inset 0 -2px 0 rgba(5, 46, 22, 0.35), 0 0 12px rgba(74, 222, 128, 0.55);
+}
+.ph-epic-mines-tag {
+  position: absolute;
+  right: -4px;
+  bottom: 24px;
+  background: #ffffff;
+  color: #16a34a;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 6px;
+  transform: rotate(-8deg);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* 4. Spins Card */
+.epic-card-spins {
+  background: linear-gradient(155deg, #f472b6 0%, #d946ef 55%, #a21caf 100%) !important;
+  min-height: 174px;
+  padding: 12px !important;
+}
+.ph-epic-spins {
+  position: relative;
+  width: 100%;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-spins-rays {
+  position: absolute;
+  inset: -24px;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.12) 0deg 14deg, transparent 14deg 28deg);
+  pointer-events: none;
+}
+.ph-epic-spins-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  gap: 5px;
+}
+.ph-epic-spin-coin {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fdf2f8, #f472b6 88%);
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 3px 8px rgba(112, 26, 117, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-epic-spin-coin.center-pop {
+  transform: scale(1.22);
+  z-index: 3;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* 5. Plinko Card */
+.epic-card-plinko {
+  background: linear-gradient(155deg, #9333ea 0%, #6d28d9 60%, #4c1d95 100%) !important;
+  min-height: 174px;
+  padding: 12px !important;
+}
+.ph-epic-plinko {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.ph-epic-plinko-tag {
+  position: absolute;
+  right: 26%;
+  bottom: 4px;
+  background: #4ade80;
+  color: #052e16;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 6px;
+  transform: rotate(-10deg);
+  box-shadow: 0 3px 10px rgba(34, 197, 94, 0.55);
+}
+
+/* 6. Dice Card */
+.epic-card-dice {
+  background: linear-gradient(155deg, #2563eb 0%, #1d4ed8 58%, #1e3a8a 100%) !important;
+  min-height: 174px;
+  padding: 12px !important;
+}
+.ph-epic-dice {
+  position: relative;
+  width: 100%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-dice-bg-mini {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.45);
+  filter: blur(1.5px);
+}
+.ph-dice-bg-mini.left { top: 8px; left: 4px; transform: rotate(-18deg); }
+.ph-dice-bg-mini.right { bottom: 6px; right: 4px; transform: rotate(22deg); }
+.ph-dice-cube {
+  position: relative;
+  width: 72px;
+  height: 76px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #52525b 0%, #27272a 55%, #18181b 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ph-dice-top-face {
+  width: 100%;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-dice-front-face {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 7. Crafts Card */
+.epic-card-crafts {
+  background: linear-gradient(155deg, #fb3c3c 0%, #f97316 62%, #ea580c 100%) !important;
+  min-height: 174px;
+  padding: 12px !important;
+}
+.ph-epic-crafts {
+  position: relative;
+  width: 100%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-craft-tile {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fff7ed 0%, #fed7aa 100%);
+  box-shadow: 0 6px 14px rgba(124, 45, 18, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ph-craft-tile.t1 { left: 2px; top: 30px; transform: rotate(-11deg); }
+.ph-craft-tile.t2 { left: 50%; top: 4px; transform: translateX(-50%) rotate(8deg); z-index: 2; }
+.ph-craft-tile.t3 { right: 2px; top: 32px; transform: rotate(12deg); }
+.ph-craft-plus {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #ea580c;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.ph-craft-plus.p1 { left: 32%; top: 26px; }
+.ph-craft-plus.p2 { right: 30%; top: 28px; }
+
+/* 8. Escape Wide Card */
+.epic-card-escape {
+  background: linear-gradient(125deg, #0b1120 0%, #1d4ed8 60%, #0284c7 100%) !important;
+  min-height: 118px;
+  padding: 14px 16px !important;
+}
+.ph-epic-escape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ==================== 1:1 PORTALS ARENA (PvP HUB) ==================== */
+.pvphub-arena-card {
+  border-radius: 20px;
+  padding: 14px 15px;
+  background: linear-gradient(145deg, #171928 0%, #1f2440 58%, #131624 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.pvphub-arena-card:active {
+  transform: scale(0.985);
+}
+.pvphub-arena-strip {
+  width: 100%;
+  height: 14px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.arena-board-shell {
+  border-radius: 22px;
+  padding: 12px;
+  background: #14161f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arena-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.arena-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+  animation: pulseDot 1s ease-in-out infinite alternate;
+}
+@keyframes pulseDot {
+  from { opacity: 0.45; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+.arena-square {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0b0d14;
+  border: 2px solid rgba(255, 255, 255, 0.08);
+}
+.arena-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.arena-territory {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease, filter 0.25s ease;
+}
+.arena-territory.winner {
+  filter: brightness(1.18);
+  box-shadow: inset 0 0 28px rgba(255, 255, 255, 0.55);
+  z-index: 2;
+}
+.arena-ter-avatar {
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  color: #ffffff;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+}
+.arena-ter-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.arena-reticle-wrap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.arena-reticle-label {
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(10, 12, 18, 0.82);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.arena-reticle-dot {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #cbd5e1 68%, #64748b 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.95), 0 4px 12px rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.arena-reticle-wrap.locked .arena-reticle-dot {
+  transform: scale(1.22);
+  box-shadow: 0 0 26px rgba(74, 222, 128, 1), 0 0 10px #ffffff;
+}
+.arena-reticle-cross-h {
+  position: absolute;
+  width: 14px;
+  height: 2px;
+  background: #1e293b;
+}
+.arena-reticle-cross-v {
+  position: absolute;
+  width: 2px;
+  height: 14px;
+  background: #1e293b;
+}
+
+.arena-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.arena-icon-toggle {
+  width: 36px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.arena-icon-toggle.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+.arena-flame-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  cursor: pointer;
+}
+.arena-flame-pill.active {
+  border-color: rgba(251, 146, 60, 0.65);
+  background: rgba(251, 146, 60, 0.14);
+}
+.arena-room-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.arena-room-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.arena-quick-circles {
+  display: grid;
+  grid-template-columns: 44px repeat(3, 1fr) 1.05fr 44px;
+  gap: 7px;
+  align-items: center;
+}
+.arena-circle-btn {
+  height: 46px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.arena-circle-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.arena-circle-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.arena-circle-btn.active {
+  background: #2563eb;
+  border-color: #60a5fa;
+}
+.arena-circle-btn.autoplay-on {
+  background: #16a34a;
+  border-color: #4ade80;
+}
+
+.arena-player-card {
+  border-radius: 16px;
+  padding: 12px;
+  background: #151722;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.arena-list-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.arena-list-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.arena-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.arena-bet-chip {
+  width: 44px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #38bdf8 0%, #2563eb 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+}
+.arena-chip-amt {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.45);
+  padding: 0 5px;
+  border-radius: 6px;
+}
+
+.arena-winner-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  border-radius: 26px 26px 0 0;
+  background: linear-gradient(180deg, #1b4328 0%, #101f16 55%, #11131b 100%);
+  border-top: 1px solid rgba(74, 222, 128, 0.35);
+  padding: 22px 18px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.78);
+}
+.arena-winner-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.arena-winner-title {
+  font-size: 23px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.arena-winner-mascot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.5));
+}
+.arena-winner-box {
+  width: 100%;
+  border-radius: 20px;
+  padding: 16px;
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.arena-mult-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+}
+.arena-prize-tile {
+  width: 112px;
+  height: 112px;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #38bdf8 0%, #2563eb 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.45);
+}
+.arena-prize-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.48);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
 

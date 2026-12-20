@@ -4,6 +4,7 @@ import type { RocketEngine } from '../games/rocketEngine.js';
 import type { PvpEngine } from '../games/pvpEngine.js';
 import type { TvtEngine, TeamSide } from '../games/tvtEngine.js';
 import type { RaceEngine } from '../games/raceEngine.js';
+import type { ArenaEngine } from '../games/arenaEngine.js';
 import {
   cashoutMinesGame,
   getActiveMinesSession,
@@ -25,6 +26,7 @@ export function createGamesRouter(engines: {
   pvp: PvpEngine;
   tvt: TvtEngine;
   race: RaceEngine;
+  arena: ArenaEngine;
 }) {
   const router = Router();
   router.use(authMiddleware);
@@ -190,6 +192,26 @@ export function createGamesRouter(engines: {
       );
     } catch (err: any) {
       res.status(400).json({ error: err?.message || 'Escape round failed' });
+    }
+  });
+
+  // ===== ARENA (PvP) =====
+  router.get('/arena/state', (_req, res) => {
+    res.json(engines.arena.getState());
+  });
+  router.post('/arena/join', (req: AuthedRequest, res) => {
+    try {
+      const { roomId = '1', amount = 0, inventoryIds = [] } = req.body || {};
+      res.json(
+        engines.arena.joinRoom(
+          req.user!.id,
+          String(roomId),
+          Number(amount) || 0,
+          Array.isArray(inventoryIds) ? inventoryIds : []
+        )
+      );
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Arena join failed' });
     }
   });
 

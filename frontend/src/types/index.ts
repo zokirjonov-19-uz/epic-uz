@@ -198,6 +198,60 @@ export interface RaceState {
   winners: Array<{ id: string; username: string; racerId: string; amount: number; payout: number }>;
 }
 
+export interface ArenaBetChip {
+  id: string;
+  amount: number;
+  giftName?: string;
+  giftIconKey?: string;
+}
+
+export interface ArenaPlayer {
+  id: string;
+  userId: number | null;
+  username: string;
+  photoUrl: string;
+  color: string;
+  amount: number;
+  chance: number;
+  isBot: boolean;
+  chips: ArenaBetChip[];
+}
+
+export interface ArenaRoomState {
+  roomId: '1' | '2';
+  label: string;
+  minBet: number;
+  maxBet: number;
+  roundId: number;
+  phase: 'waiting' | 'countdown' | 'live' | 'result';
+  countdown: number;
+  totalPot: number;
+  commissionPct: number;
+  commitHash: string;
+  revealedSeed: string | null;
+  players: ArenaPlayer[];
+  winnerId: string | null;
+  winner: {
+    id: string;
+    username: string;
+    photoUrl: string;
+    color: string;
+    stake: number;
+    payout: number;
+    multiplier: number;
+    chance: number;
+    giftIconKey?: string;
+    roundId: number;
+  } | null;
+  lastGame: { username: string; payout: number; multiplier: number } | null;
+  topGame: { username: string; payout: number; multiplier: number } | null;
+}
+
+export interface ArenaMultiState {
+  rooms: Record<'1' | '2', ArenaRoomState>;
+  onlineCount: number;
+}
+
 export type Route =
   | { name: 'home' }
   | { name: 'case'; caseId: string }
@@ -205,6 +259,7 @@ export type Route =
   | { name: 'pvp-hub' }
   | { name: 'pvp-game' }
   | { name: 'tvt-game' }
+  | { name: 'arena-game' }
   | { name: 'play-hub' }
   | { name: 'upgrade' }
   | { name: 'race' }

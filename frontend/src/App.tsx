@@ -6,6 +6,7 @@ import { DepositModal } from './components/DepositModal';
 import { Header } from './components/Header';
 import { LiveDrops } from './components/LiveDrops';
 import { AdminPage } from './pages/AdminPage';
+import { ArenaGamePage } from './pages/ArenaGamePage';
 import { BackpackPage } from './pages/BackpackPage';
 import { CaseOpenPage } from './pages/CaseOpenPage';
 import { CraftsPage } from './pages/CraftsPage';
@@ -173,6 +174,16 @@ export function App() {
 
           {route.name === 'tvt-game' && (
             <TvTGamePage
+              config={config}
+              onBalanceUpdate={updateBalance}
+              onNavigate={navigate}
+              onToast={showToast}
+            />
+          )}
+
+          {route.name === 'arena-game' && (
+            <ArenaGamePage
+              user={user}
               config={config}
               onBalanceUpdate={updateBalance}
               onNavigate={navigate}

@@ -1,32 +1,39 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Flame, Plus, Shield, Snowflake, Swords, Users } from 'lucide-react';
+import { ChevronRight, Flame, Plus, Shield, Snowflake, Sparkles, Swords, Users } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { getSocket } from '../api/socket';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { TonIcon } from '../components/TonIcon';
-import type { PvpState, Route, TvtState } from '../types';
+import type { ArenaMultiState, PvpState, Route, TvtState } from '../types';
 
 export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
+  const [arena, setArena] = useState<ArenaMultiState | null>(null);
   const [pvp, setPvp] = useState<PvpState | null>(null);
   const [tvt, setTvt] = useState<TvtState | null>(null);
   const [lb, setLb] = useState<any>(null);
 
   useEffect(() => {
+    apiRequest<ArenaMultiState>('/games/arena/state').then(setArena).catch(() => {});
     apiRequest<PvpState>('/games/pvp/state').then(setPvp).catch(() => {});
     apiRequest<TvtState>('/games/tvt/state').then(setTvt).catch(() => {});
     apiRequest('/leaderboard?type=pvp').then(setLb).catch(() => {});
 
     const socket = getSocket();
+    const onArena = (s: ArenaMultiState) => setArena(s);
     const onPvp = (s: PvpState) => setPvp(s);
     const onTvt = (s: TvtState) => setTvt(s);
+    socket.on('arena:state', onArena);
     socket.on('pvp:state', onPvp);
     socket.on('tvt:state', onTvt);
     return () => {
+      socket.off('arena:state', onArena);
       socket.off('pvp:state', onPvp);
       socket.off('tvt:state', onTvt);
     };
   }, []);
 
+  const arenaRoom = arena?.rooms?.['1'];
+  const arenaTotalPot = (arena?.rooms?.['1']?.totalPot ?? 0) + (arena?.rooms?.['2']?.totalPot ?? 0);
   const slots = Array.from({ length: 6 }, (_, i) => pvp?.participants[i] || null);
   const iceSplitPct = Math.max(16, Math.min(84, tvt?.iceChance ?? 50));
   const fireCount = tvt?.players.filter((p) => p.team === 'fire').length || 0;
@@ -34,6 +41,64 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
 
   return (
     <div className="col" style={{ gap: 12 }}>
+      {/* NEW: 1:1 Portals Arena Card in PvP Hub */}
+      <div
+        id="pvphub-arena-card"
+        className="pvphub-arena-card"
+        onClick={() => onNavigate({ name: 'arena-game' })}
+      >
+        <div className="row-between">
+          <div>
+            <div className="row" style={{ gap: 6 }}>
+              <Swords size={18} color="#facc15" />
+              <strong style={{ fontSize: 19, fontWeight: 900 }}>Arena</strong>
+              <span className="epic-new-pill">
+                <Sparkles size={10} color="#16a34a" /> NEW
+              </span>
+            </div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)' }}>
+              Rooms #1 &amp; #2 • Territory battle
+            </div>
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 800, color: arenaRoom?.phase === 'live' ? '#4ade80' : '#e2e8f0' }}>
+            {arenaRoom?.phase === 'live'
+              ? 'LIVE'
+              : arenaRoom?.phase === 'countdown'
+                ? `Starts in ${arenaRoom.countdown}s`
+                : 'Open now'}
+          </span>
+        </div>
+
+        {/* Mini Proportional Color Territory Bar */}
+        <div className="pvphub-arena-strip">
+          {(arenaRoom?.players?.length ? arenaRoom.players : [
+            { id: 'd1', color: '#eab308', chance: 55, username: 'A' },
+            { id: 'd2', color: '#ec4899', chance: 30, username: 'B' },
+            { id: 'd3', color: '#22c55e', chance: 15, username: 'C' },
+          ]).map((p: any) => (
+            <div
+              key={p.id}
+              style={{
+                width: `${Math.max(8, p.chance)}%`,
+                background: p.color,
+                height: '100%',
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="row-between" style={{ marginTop: 2 }}>
+          <div className="row" style={{ gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.72)' }}>Rooms pot</span>
+            <TonIcon size={16} />
+            <span style={{ fontSize: 19, fontWeight: 900 }}>{arenaTotalPot.toFixed(2)}</span>
+          </div>
+          <span className="pvphub-join-white">
+            Join <ChevronRight size={15} />
+          </span>
+        </div>
+      </div>
+
       {/* 1:1 PvP Gold Card with 6 Dashed Slots matching Telegram Screenshot */}
       <div
         className="pvphub-pvp-card"
