@@ -240,17 +240,31 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
       if (animRef.current) cancelAnimationFrame(animRef.current);
 
       const durationMs = 3500;
-      const frames = buildArenaBallFrames(state.roundId, targetX, targetY, durationMs);
+      const frames = buildArenaBallFrames(state.roundId || 1, targetX, targetY, durationMs);
       const lastIdx = frames.length - 1;
-      const startTime = performance.now();
+      let startTime: number | null = null;
       let lastHapticAt = 0;
 
+      // Immediately make ball visible at launch point before first rAF tick
+      setOrb({
+        visible: true,
+        xPct: 50,
+        yPct: 48,
+        scaleX: 1,
+        scaleY: 1,
+        angleDeg: 0,
+        landed: false,
+        wallFlash: false,
+        trail: [],
+      });
+
       const step = (now: number) => {
-        const elapsed = now - startTime;
-        const t = Math.min(1, elapsed / durationMs);
+        if (startTime === null) startTime = now;
+        const elapsed = Math.max(0, now - startTime);
+        const t = Math.max(0, Math.min(1, elapsed / durationMs));
         const exactIdx = t * lastIdx;
-        const i0 = Math.min(lastIdx, Math.floor(exactIdx));
-        const i1 = Math.min(lastIdx, i0 + 1);
+        const i0 = Math.max(0, Math.min(lastIdx, Math.floor(exactIdx)));
+        const i1 = Math.max(0, Math.min(lastIdx, i0 + 1));
         const frac = exactIdx - i0;
 
         const f0 = frames[i0];
@@ -272,7 +286,7 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
         const speedAlpha = Math.min(1, speed / 1.4);
         if (speedAlpha > 0.08 && t < 0.98) {
           for (let k = 1; k <= 6; k++) {
-            const ti = Math.max(0, i0 - k * 2);
+            const ti = Math.max(0, Math.min(lastIdx, i0 - k * 2));
             const tf = frames[ti];
             trail.push({
               xPct: tf.x,
@@ -304,6 +318,7 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
         if (t < 1) {
           animRef.current = requestAnimationFrame(step);
         } else {
+          animRef.current = null;
           triggerHaptic('heavy');
         }
       };
@@ -312,7 +327,11 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
     }
 
     return () => {
-      if (animRef.current) cancelAnimationFrame(animRef.current);
+      if (animRef.current) {
+        cancelAnimationFrame(animRef.current);
+        animRef.current = null;
+        animRoundRef.current = 0;
+      }
     };
   }, [state?.phase, state?.roundId, state?.stoneLandingPct, state?.winningTeam]);
 
