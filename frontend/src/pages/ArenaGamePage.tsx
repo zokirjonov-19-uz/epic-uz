@@ -121,15 +121,13 @@ export function ArenaGamePage({
   const [busy, setBusy] = useState(false);
   const [dismissedRound, setDismissedRound] = useState<string>('');
 
-  // Live target reticle coordinates during 'live' phase
-  const [reticle, setReticle] = useState<{
-    visible: boolean;
-    x: number;
-    y: number;
-    hoveredName: string;
-    locked: boolean;
-  }>({ visible: false, x: 50, y: 50, hoveredName: '', locked: false });
+  // Visibility/locked flag only — 60fps position is driven directly via GPU translate3d DOM ref (zero React jank!)
+  const [reticleVisible, setReticleVisible] = useState(false);
+  const [reticleLocked, setReticleLocked] = useState(false);
 
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const reticleElRef = useRef<HTMLDivElement | null>(null);
+  const reticleLabelRef = useRef<HTMLSpanElement | null>(null);
   const animRef = useRef<number | null>(null);
   const animRoundRef = useRef<string>('');
   const autoBetRoundRef = useRef<string>('');
@@ -149,16 +147,32 @@ export function ArenaGamePage({
   const room = multi?.rooms?.[roomId] || null;
   const territories = useMemo(() => buildTerritories(room?.players || []), [room?.players]);
 
-  // 2D bouncing target crosshair physics during 'live' phase locking onto winner's colored territory
+  // Zero-jank 60fps GPU wall-bounce target physics during 'live' phase
   useEffect(() => {
     if (!room) return;
     const roundKey = `${room.roomId}:${room.roundId}`;
+
+    const setDomPos = (xPct: number, yPct: number, label?: string) => {
+      const el = reticleElRef.current;
+      const board = boardRef.current;
+      if (el && board) {
+        const w = board.clientWidth || 320;
+        const h = board.clientHeight || 320;
+        const xPx = (xPct / 100) * w;
+        const yPx = (yPct / 100) * h;
+        el.style.transform = `translate3d(${xPx.toFixed(2)}px, ${yPx.toFixed(2)}px, 0) translate(-50%, -50%)`;
+      }
+      if (label !== undefined && reticleLabelRef.current) {
+        reticleLabelRef.current.textContent = label;
+      }
+    };
 
     if (room.phase === 'waiting' || room.phase === 'countdown') {
       if (animRef.current) cancelAnimationFrame(animRef.current);
       animRef.current = null;
       animRoundRef.current = '';
-      setReticle({ visible: false, x: 50, y: 50, hoveredName: '', locked: false });
+      setReticleVisible(false);
+      setReticleLocked(false);
       return;
     }
 
@@ -170,13 +184,9 @@ export function ArenaGamePage({
     if (room.phase === 'result') {
       if (animRef.current) cancelAnimationFrame(animRef.current);
       animRef.current = null;
-      setReticle({
-        visible: true,
-        x: targetX,
-        y: targetY,
-        hoveredName: room.winner?.username || '',
-        locked: true,
-      });
+      setReticleVisible(true);
+      setReticleLocked(true);
+      requestAnimationFrame(() => setDomPos(targetX, targetY, room.winner?.username || ''));
       if (room.winner && user && room.winner.id === `u_${user.id}`) {
         playWin();
       }
@@ -187,71 +197,106 @@ export function ArenaGamePage({
       animRoundRef.current = roundKey;
       if (animRef.current) cancelAnimationFrame(animRef.current);
 
+      const boardPx = boardRef.current?.clientWidth || 320;
+      const radiusPct = (14 / boardPx) * 100; // Exact physical radius of 28px reticle dot
+      const MIN = Math.max(3.6, radiusPct);
+      const MAX = 100 - MIN;
       const durationMs = 3900;
-      const MIN = 8;
-      const MAX = 92;
       const FPS = 60;
       const totalFrames = Math.round((durationMs / 1000) * FPS);
+      const friction = 0.9855;
+      const restitution = 0.96;
 
-      // Build deterministic bouncing path that naturally stops at winner's (targetX, targetY)
-      const sim = (vx0: number, vy0: number) => {
+      const simulate = (vx0: number, vy0: number) => {
         let x = 50;
         let y = 50;
         let vx = vx0;
         let vy = vy0;
-        const pts: Array<{ x: number; y: number }> = [];
+        let bounces = 0;
+        let lastBounceFrame = 0;
+        const pts: Array<{ x: number; y: number; wallHit: boolean }> = [];
         for (let i = 0; i <= totalFrames; i++) {
+          let wallHit = false;
           x += vx;
           y += vy;
           if (x < MIN) {
             x = MIN + (MIN - x);
-            vx = Math.abs(vx) * 0.94;
+            vx = Math.abs(vx) * restitution;
+            wallHit = true;
+            bounces++;
+            lastBounceFrame = i;
           } else if (x > MAX) {
             x = MAX - (x - MAX);
-            vx = -Math.abs(vx) * 0.94;
+            vx = -Math.abs(vx) * restitution;
+            wallHit = true;
+            bounces++;
+            lastBounceFrame = i;
           }
           if (y < MIN) {
             y = MIN + (MIN - y);
-            vy = Math.abs(vy) * 0.94;
+            vy = Math.abs(vy) * restitution;
+            wallHit = true;
+            bounces++;
+            lastBounceFrame = i;
           } else if (y > MAX) {
             y = MAX - (y - MAX);
-            vy = -Math.abs(vy) * 0.94;
+            vy = -Math.abs(vy) * restitution;
+            wallHit = true;
+            bounces++;
+            lastBounceFrame = i;
           }
-          vx *= 0.985;
-          vy *= 0.985;
-          pts.push({ x, y });
+          vx *= friction;
+          vy *= friction;
+          pts.push({ x, y, wallHit });
         }
-        return { pts, endX: x, endY: y };
+        return { pts, endX: x, endY: y, bounces, lastBounceFrame };
       };
 
-      const seed = (room.roundId * 2654435761) >>> 0;
-      const vx0 = ((seed & 1) ? 1 : -1) * (3.1 + ((seed >>> 4) % 100) / 80);
-      const vy0 = ((seed & 2) ? 1 : -1) * (2.6 + ((seed >>> 12) % 100) / 80);
-      const base = sim(vx0, vy0);
-      const dx = targetX - base.endX;
-      const dy = targetY - base.endY;
+      // Search 72 deterministic launch vectors so the puck naturally bounces off exact walls and stops near target
+      let best = simulate(3.6, 2.7);
+      let bestScore = Infinity;
+      const seedBase = (room.roundId * 2654435761) >>> 0;
 
-      const frames = base.pts.map((p, idx) => {
+      for (let i = 0; i < 72; i++) {
+        const h1 = ((seedBase + i * 2246822519) >>> 0) / 0xffffffff;
+        const h2 = ((seedBase + i * 3266489917 + 131) >>> 0) / 0xffffffff;
+        const dirX = i % 2 === 0 ? 1 : -1;
+        const dirY = i % 4 < 2 ? 1 : -1;
+        const vx0 = dirX * (2.6 + h1 * 2.5);
+        const vy0 = dirY * (2.2 + h2 * 2.5);
+        const simRes = simulate(vx0, vy0);
+        const dist = Math.hypot(simRes.endX - targetX, simRes.endY - targetY);
+        const penalty = simRes.bounces < 5 ? 60 : 0;
+        if (dist + penalty < bestScore) {
+          bestScore = dist + penalty;
+          best = simRes;
+        }
+      }
+
+      // Apply the tiny residual drift ONLY after the last wall bounce so every wall contact is 100% pure!
+      const dx = targetX - best.endX;
+      const dy = targetY - best.endY;
+      const driftStart = Math.min(0.84, Math.max(0.55, best.lastBounceFrame / totalFrames));
+      const driftSpan = Math.max(0.14, 1 - driftStart);
+
+      const frames = best.pts.map((p, idx) => {
         const t = idx / totalFrames;
-        const u = Math.max(0, Math.min(1, (t - 0.35) / 0.65));
+        const u = Math.max(0, Math.min(1, (t - driftStart) / driftSpan));
         const smooth = u * u * (3 - 2 * u);
         return {
           x: Math.max(MIN, Math.min(MAX, p.x + dx * smooth)),
           y: Math.max(MIN, Math.min(MAX, p.y + dy * smooth)),
+          wallHit: p.wallHit,
         };
       });
 
       const lastIdx = frames.length - 1;
       let startTime: number | null = null;
       let prevHovered = '';
+      let lastWallHaptic = 0;
 
-      setReticle({
-        visible: true,
-        x: 50,
-        y: 50,
-        hoveredName: territories[0]?.player.username || '',
-        locked: false,
-      });
+      setReticleVisible(true);
+      setReticleLocked(false);
 
       const step = (now: number) => {
         if (startTime === null) startTime = now;
@@ -272,13 +317,18 @@ export function ArenaGamePage({
           prevHovered = hName;
           playTick();
         }
+        if (frames[i0].wallHit && now - lastWallHaptic > 160) {
+          lastWallHaptic = now;
+          triggerHaptic('light');
+        }
 
-        setReticle({ visible: true, x, y, hoveredName: hName, locked: t >= 1 });
+        setDomPos(x, y, hName);
 
         if (t < 1) {
           animRef.current = requestAnimationFrame(step);
         } else {
           animRef.current = null;
+          setReticleLocked(true);
           triggerHaptic('heavy');
         }
       };
@@ -403,7 +453,7 @@ export function ArenaGamePage({
         </div>
 
         {/* Square Proportional Color-Territory Board */}
-        <div className="arena-square">
+        <div className="arena-square" ref={boardRef}>
           {territories.length === 0 ? (
             <div className="arena-empty">
               <span className="muted" style={{ fontWeight: 700 }}>Place first bet to start</span>
@@ -445,15 +495,13 @@ export function ArenaGamePage({
             })
           )}
 
-          {/* Bouncing Live Crosshair Target Reticle (Screenshot 10) */}
-          {reticle.visible && (
+          {/* Bouncing Live Crosshair Target Reticle (GPU translate3d, dot centered strictly on x/y) */}
+          {reticleVisible && (
             <div
-              className={`arena-reticle-wrap ${reticle.locked ? 'locked' : ''}`}
-              style={{ left: `${reticle.x}%`, top: `${reticle.y}%` }}
+              ref={reticleElRef}
+              className={`arena-reticle-wrap ${reticleLocked ? 'locked' : ''}`}
             >
-              {reticle.hoveredName && (
-                <span className="arena-reticle-label">{reticle.hoveredName}</span>
-              )}
+              <span ref={reticleLabelRef} className="arena-reticle-label" />
               <div className="arena-reticle-dot">
                 <span className="arena-reticle-cross-h" />
                 <span className="arena-reticle-cross-v" />

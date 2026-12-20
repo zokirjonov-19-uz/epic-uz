@@ -90,11 +90,6 @@ function normalizeAngle(a: number): number {
   return ((a % twoPi) + twoPi) % twoPi;
 }
 
-function angleDiff(a: number, b: number): number {
-  const d = normalizeAngle(a - b + Math.PI) - Math.PI;
-  return d;
-}
-
 /** Custom SVG glowing green Money Bag icon (no raw Unicode emoji) */
 function MoneyBagIcon({ size = 28, glow = false }: { size?: number; glow?: boolean }) {
   return (
@@ -239,6 +234,8 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
   const [historyFilter, setHistoryFilter] = useState<'all' | 'win' | 'lose'>('all');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const multReadoutRef = useRef<HTMLDivElement | null>(null);
+  const bounceReadoutRef = useRef<HTMLDivElement | null>(null);
   const modeRef = useRef<EscapeMode>('lite');
   modeRef.current = mode;
 
@@ -280,11 +277,11 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
     loadState();
   }, [loadState]);
 
-  // Continuous 60fps HTML5 Canvas loop for the rotating neon blue ring & bouncing ball
+  // Ultra-smooth 60fps HTML5 Canvas loop — ZERO shadowBlur, ZERO ring teleport, ZERO per-bounce React re-renders
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -292,12 +289,12 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
     canvas.height = CANVAS_H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Subtle ambient background dust particles matching the screenshots
-    const dust = Array.from({ length: 28 }, (_, i) => ({
+    // Subtle ambient background dust particles
+    const dust = Array.from({ length: 22 }, (_, i) => ({
       x: ((i * 73 + 29) % (CANVAS_W - 24)) + 12,
       y: ((i * 53 + 17) % (CANVAS_H - 40)) + 14,
-      r: 1.2 + (i % 3) * 0.7,
-      speedY: -5 - (i % 5) * 2.2,
+      r: 1.2 + (i % 3) * 0.6,
+      speedY: -5 - (i % 5) * 2.0,
       phase: i * 0.9,
     }));
 
@@ -306,33 +303,27 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
     let accumulator = 0;
     const FIXED_DT = 1 / 120;
 
-    const spawnSparks = (x: number, y: number, color: string, count: number, power = 130) => {
+    const spawnSparks = (x: number, y: number, color: string, count: number, power = 125) => {
       const s = simRef.current;
       for (let i = 0; i < count; i++) {
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-        const spd = power * (0.45 + Math.random() * 0.75);
+        const spd = power * (0.45 + Math.random() * 0.7);
         s.sparks.push({
           x,
           y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          life: 0.35 + Math.random() * 0.25,
-          maxLife: 0.6,
+          life: 0.3 + Math.random() * 0.2,
+          maxLife: 0.5,
           color,
-          size: 1.8 + Math.random() * 2.2,
+          size: 1.6 + Math.random() * 1.8,
         });
       }
     };
 
-    const launchEscape = (s: SimState) => {
-      // Position ball right at the open gap on the lower arc pointing toward s.landX
-      const desiredExit = Math.max(
-        Math.PI * 0.22,
-        Math.min(Math.PI * 0.78, Math.atan2(FLOOR_Y - RING_CY, s.landX - RING_CX))
-      );
-      s.ringAngle = normalizeAngle(desiredExit);
-      const exitX = RING_CX + Math.cos(desiredExit) * (RING_R + 2);
-      const exitY = RING_CY + Math.sin(desiredExit) * (RING_R + 2);
+    const launchEscape = (s: SimState, exitAngle: number) => {
+      const exitX = RING_CX + Math.cos(exitAngle) * (RING_R + 3);
+      const exitY = RING_CY + Math.sin(exitAngle) * (RING_R + 3);
       s.ballX = exitX;
       s.ballY = exitY;
       s.escStartX = exitX;
@@ -344,13 +335,14 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
       s.escVx = (s.landX - exitX) / s.escapeDuration;
       s.escVy = (targetY - exitY - 0.5 * gEsc * s.escapeDuration * s.escapeDuration) / s.escapeDuration;
       s.phase = 'escaping';
-      spawnSparks(exitX, exitY, '#60a5fa', 10, 120);
     };
 
     const stepPhysics = (dt: number) => {
       const s = simRef.current;
       const curMode = modeRef.current;
-      const baseSpin = curMode === 'epic' ? 2.15 : curMode === 'mid' ? 1.78 : 1.45;
+      // 100% constant, silky smooth angular velocity — never teleports or hitches!
+      const baseSpin = curMode === 'epic' ? 2.1 : curMode === 'mid' ? 1.75 : 1.45;
+      s.ringAngle = normalizeAngle(s.ringAngle + baseSpin * dt);
 
       // Update sparks
       for (let i = s.sparks.length - 1; i >= 0; i--) {
@@ -362,17 +354,11 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
         if (sp.life <= 0) s.sparks.splice(i, 1);
       }
 
-      s.ringFlash = Math.max(0, s.ringFlash - dt * 3.8);
-      s.multPop = Math.max(0, s.multPop - dt * 4.5);
-
       if (s.phase === 'idle' || s.phase === 'landed') {
-        s.ringAngle = normalizeAngle(s.ringAngle + baseSpin * dt);
         return;
       }
 
       if (s.phase === 'bouncing') {
-        s.ringAngle = normalizeAngle(s.ringAngle + baseSpin * 1.15 * dt);
-
         // Gravity + velocity integration
         s.vy += 540 * dt;
         s.ballX += s.vx * dt;
@@ -386,46 +372,40 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
         if (dist >= maxDist && dist > 0.001) {
           const nx = dx / dist;
           const ny = dy / dist;
-          const impactAngle = normalizeAngle(Math.atan2(ny, nx));
 
-          // Keep the open gap away from the impact point while still counting bounces
-          const gapDelta = Math.abs(angleDiff(impactAngle, s.ringAngle));
-          if (gapDelta < GAP_RAD * 0.72) {
-            const shiftDir = angleDiff(impactAngle, s.ringAngle) >= 0 ? -1 : 1;
-            s.ringAngle = normalizeAngle(impactAngle + shiftDir * (GAP_RAD * 0.88));
-          }
-
-          // Place ball just inside inner rim
+          // Place ball strictly inside inner rim (never touch s.ringAngle!)
           s.ballX = RING_CX + nx * (maxDist - 0.6);
           s.ballY = RING_CY + ny * (maxDist - 0.6);
 
-          // Reflect velocity inward with lively pinball-like energy + tangential variation
+          // Reflect velocity inward with lively pinball-like energy
           const dot = s.vx * nx + s.vy * ny;
           if (dot > 0) {
             s.vx -= 2 * dot * nx;
             s.vy -= 2 * dot * ny;
           }
 
-          // Add subtle tangential kick so bounces cover the whole ring dynamically
-          const tangentKick = (Math.random() - 0.5) * 95 + (s.bouncesDone % 2 === 0 ? 34 : -34);
+          // Subtle tangential variation so bounces traverse the ring dynamically
+          const tangentKick = (Math.random() - 0.5) * 90 + (s.bouncesDone % 2 === 0 ? 32 : -32);
           s.vx += -ny * tangentKick;
           s.vy += nx * tangentKick;
 
-          // Normalize energy into an exciting bouncy range (faster on high bounce counts)
-          const targetSpeed = Math.min(410, 265 + s.bouncesDone * 9);
+          const targetSpeed = Math.min(400, 260 + s.bouncesDone * 8);
           const curSpeed = Math.hypot(s.vx, s.vy) || 1;
           s.vx = (s.vx / curSpeed) * targetSpeed;
           s.vy = (s.vy / curSpeed) * targetSpeed;
 
           s.bouncesDone += 1;
-          s.ringFlash = 1;
-          s.multPop = 1;
           const nextMult = Math.round((1 + s.bouncesDone * s.bounceStep) * 100) / 100;
-          setLiveBounces(s.bouncesDone);
-          setLiveMult(nextMult);
+          // Update HUD via direct DOM refs (zero React re-renders during 60fps loop!)
+          if (multReadoutRef.current) {
+            multReadoutRef.current.textContent = `${nextMult.toFixed(2)}x`;
+          }
+          if (bounceReadoutRef.current) {
+            bounceReadoutRef.current.textContent = `${s.bouncesDone} bounce${s.bouncesDone === 1 ? '' : 's'}`;
+          }
           playPeg(s.bouncesDone);
           triggerHaptic('light');
-          spawnSparks(s.ballX + nx * BALL_R, s.ballY + ny * BALL_R, s.accentColor, 10, 145);
+          spawnSparks(s.ballX + nx * BALL_R, s.ballY + ny * BALL_R, s.accentColor, 7, 120);
 
           if (s.bouncesDone >= s.targetBounces) {
             s.phase = 'seeking_exit';
@@ -434,46 +414,49 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
         }
 
         s.trail.push({ x: s.ballX, y: s.ballY });
-        if (s.trail.length > 14) s.trail.shift();
+        if (s.trail.length > 12) s.trail.shift();
         return;
       }
 
       if (s.phase === 'seeking_exit') {
         s.seekTimer += dt;
-        const desiredExit = Math.max(
-          Math.PI * 0.22,
-          Math.min(Math.PI * 0.78, Math.atan2(FLOOR_Y - RING_CY, s.landX - RING_CX))
-        );
-
-        // Smoothly steer the rotating gap to the exit point
-        const diff = angleDiff(desiredExit, s.ringAngle);
-        s.ringAngle = normalizeAngle(s.ringAngle + diff * Math.min(1, dt * 11));
-
-        // Guide ball swiftly toward the opening
-        const exitX = RING_CX + Math.cos(desiredExit) * (RING_R - BALL_R);
-        const exitY = RING_CY + Math.sin(desiredExit) * (RING_R - BALL_R);
+        // Aim smoothly toward the REAL rotating gap position (no ring teleport!)
+        const gapAngle = s.ringAngle;
+        const exitX = RING_CX + Math.cos(gapAngle) * (RING_R - BALL_R);
+        const exitY = RING_CY + Math.sin(gapAngle) * (RING_R - BALL_R);
         const toX = exitX - s.ballX;
         const toY = exitY - s.ballY;
         const toDist = Math.hypot(toX, toY);
 
-        if (toDist < 16 || s.seekTimer > 0.42) {
-          launchEscape(s);
+        const gapInGoodArc = Math.sin(gapAngle) > -0.15;
+        if ((toDist < 16 && gapInGoodArc) || s.seekTimer > 0.72) {
+          launchEscape(s, gapAngle);
           return;
         }
 
-        const pullSpeed = 340;
-        s.vx += ((toX / toDist) * pullSpeed - s.vx) * Math.min(1, dt * 14);
-        s.vy += ((toY / toDist) * pullSpeed - s.vy) * Math.min(1, dt * 14);
+        const pullSpeed = 350;
+        const inv = toDist > 0.001 ? 1 / toDist : 0;
+        s.vx += (toX * inv * pullSpeed - s.vx) * Math.min(1, dt * 13);
+        s.vy += (toY * inv * pullSpeed - s.vy) * Math.min(1, dt * 13);
         s.ballX += s.vx * dt;
         s.ballY += s.vy * dt;
 
+        // Keep ball inside inner rim while gliding to the real gap
+        const bdx = s.ballX - RING_CX;
+        const bdy = s.ballY - RING_CY;
+        const bDist = Math.hypot(bdx, bdy);
+        const maxR = RING_R - BALL_R - 1;
+        if (bDist > maxR && bDist > 0.001) {
+          s.ballX = RING_CX + (bdx / bDist) * maxR;
+          s.ballY = RING_CY + (bdy / bDist) * maxR;
+        }
+
         s.trail.push({ x: s.ballX, y: s.ballY });
-        if (s.trail.length > 16) s.trail.shift();
+        if (s.trail.length > 14) s.trail.shift();
         return;
       }
 
       if (s.phase === 'escaping') {
-        s.ringAngle = normalizeAngle(s.ringAngle + baseSpin * 0.65 * dt);
         s.escapeTimer += dt;
         const t = Math.min(s.escapeDuration, s.escapeTimer);
         const gEsc = 680;
@@ -481,14 +464,14 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
         s.ballY = s.escStartY + s.escVy * t + 0.5 * gEsc * t * t;
 
         s.trail.push({ x: s.ballX, y: s.ballY });
-        if (s.trail.length > 18) s.trail.shift();
+        if (s.trail.length > 15) s.trail.shift();
 
         if (s.escapeTimer >= s.escapeDuration) {
           s.ballX = s.landX;
           s.ballY = FLOOR_Y - BALL_R - 2;
           s.phase = 'landed';
           s.trail = [];
-          spawnSparks(s.ballX, s.ballY, s.won ? '#4ade80' : '#f87171', 24, 195);
+          spawnSparks(s.ballX, s.ballY, s.won ? '#4ade80' : '#f87171', 18, 175);
           if (s.onFinish) {
             const cb = s.onFinish;
             s.onFinish = undefined;
@@ -503,53 +486,51 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
       // Ambient drifting bokeh dust specks
-      for (const d of dust) {
-        const py = ((d.y + nowSec * d.speedY) % (CANVAS_H - 36) + (CANVAS_H - 36)) % (CANVAS_H - 36) + 10;
-        const alpha = 0.08 + 0.08 * Math.sin(nowSec * 1.4 + d.phase);
-        ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(3)})`;
+      for (let i = 0; i < dust.length; i++) {
+        const d = dust[i];
+        const py = (((d.y + nowSec * d.speedY) % (CANVAS_H - 36)) + (CANVAS_H - 36)) % (CANVAS_H - 36) + 10;
+        const alpha = 0.08 + 0.07 * Math.sin(nowSec * 1.4 + d.phase);
+        ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(d.x, py, d.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Neon Blue Rotating Open Ring (302° closed arc, 58° open gap)
+      // Steady Neon Blue Rotating Open Ring — NO shadowBlur (10x faster!), NO flash on bounce!
       const startArc = s.ringAngle + GAP_RAD / 2;
       const endArc = s.ringAngle + Math.PI * 2 - GAP_RAD / 2;
 
-      ctx.save();
       ctx.lineCap = 'round';
-      // Outer neon bloom
+      // Soft outer halo stroke (replaces expensive shadowBlur)
       ctx.beginPath();
       ctx.arc(RING_CX, RING_CY, RING_R, startArc, endArc);
-      ctx.strokeStyle =
-        s.ringFlash > 0.15
-          ? `rgba(96, 165, 250, ${(0.55 + s.ringFlash * 0.45).toFixed(2)})`
-          : 'rgba(29, 120, 255, 0.35)';
-      ctx.lineWidth = 11 + s.ringFlash * 4;
-      ctx.shadowColor = '#1d78ff';
-      ctx.shadowBlur = 18 + s.ringFlash * 16;
+      ctx.strokeStyle = 'rgba(29, 120, 255, 0.16)';
+      ctx.lineWidth = 16;
       ctx.stroke();
 
-      // Main vivid electric blue ring stroke
       ctx.beginPath();
       ctx.arc(RING_CX, RING_CY, RING_R, startArc, endArc);
-      ctx.strokeStyle = s.ringFlash > 0.2 ? '#60a5fa' : '#1d78ff';
-      ctx.lineWidth = 5.4;
-      ctx.shadowColor = '#3b82f6';
-      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.30)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // Main vivid electric blue ring stroke (constant color, no flash)
+      ctx.beginPath();
+      ctx.arc(RING_CX, RING_CY, RING_R, startArc, endArc);
+      ctx.strokeStyle = '#1d78ff';
+      ctx.lineWidth = 5.2;
       ctx.stroke();
 
       // Crisp bright inner core line
       ctx.beginPath();
       ctx.arc(RING_CX, RING_CY, RING_R, startArc, endArc);
       ctx.strokeStyle = 'rgba(191, 219, 254, 0.65)';
-      ctx.lineWidth = 1.6;
-      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
-      ctx.restore();
 
-      // Sparks on bounce / landing
-      for (const sp of s.sparks) {
+      // Subtle impact sparks
+      for (let i = 0; i < s.sparks.length; i++) {
+        const sp = s.sparks[i];
         const a = Math.max(0, Math.min(1, sp.life / sp.maxLife));
         ctx.fillStyle = sp.color;
         ctx.globalAlpha = a;
@@ -565,26 +546,34 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
           const pt = s.trail[i];
           const ratio = (i + 1) / s.trail.length;
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, BALL_R * (0.28 + ratio * 0.62), 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, BALL_R * (0.28 + ratio * 0.6), 0, Math.PI * 2);
           ctx.fillStyle =
             s.phase === 'escaping'
-              ? `rgba(147, 197, 253, ${(ratio * 0.45).toFixed(2)})`
-              : `rgba(255, 255, 255, ${(ratio * 0.36).toFixed(2)})`;
+              ? `rgba(147, 197, 253, ${(ratio * 0.42).toFixed(2)})`
+              : `rgba(255, 255, 255, ${(ratio * 0.32).toFixed(2)})`;
           ctx.fill();
         }
       }
 
-      // Luminous Bouncing Ball
+      // Luminous Bouncing Ball (soft radial halo instead of expensive shadowBlur)
       if (s.phase !== 'idle') {
-        ctx.save();
         const ballGlow =
           s.phase === 'landed'
             ? s.won
               ? '#4ade80'
               : '#f87171'
             : s.accentColor;
-        ctx.shadowColor = ballGlow;
-        ctx.shadowBlur = 18;
+
+        ctx.beginPath();
+        ctx.arc(s.ballX, s.ballY, BALL_R * 2.1, 0, Math.PI * 2);
+        ctx.fillStyle =
+          s.phase === 'landed'
+            ? s.won
+              ? 'rgba(74, 222, 128, 0.26)'
+              : 'rgba(248, 113, 113, 0.26)'
+            : 'rgba(186, 230, 253, 0.22)';
+        ctx.fill();
+
         const grad = ctx.createRadialGradient(
           s.ballX - 2.5,
           s.ballY - 2.5,
@@ -594,13 +583,12 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
           BALL_R
         );
         grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.65, '#f0f9ff');
+        grad.addColorStop(0.68, '#f0f9ff');
         grad.addColorStop(1, ballGlow);
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(s.ballX, s.ballY, BALL_R, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
     };
 
@@ -793,6 +781,7 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
           {(playing || outcome) && (
             <>
               <div
+                ref={multReadoutRef}
                 className="escape-mult-readout"
                 style={{
                   color: outcome
@@ -805,7 +794,9 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
                 {liveMult.toFixed(2)}x
               </div>
               {playing && (
-                <div className="escape-bounce-sub">{liveBounces} bounce{liveBounces === 1 ? '' : 's'}</div>
+                <div ref={bounceReadoutRef} className="escape-bounce-sub">
+                  {liveBounces} bounce{liveBounces === 1 ? '' : 's'}
+                </div>
               )}
               {outcome && (
                 <div

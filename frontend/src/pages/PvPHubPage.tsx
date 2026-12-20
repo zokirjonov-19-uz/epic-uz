@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, Flame, Plus, Shield, Snowflake, Sparkles, Swords, Users } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { getSocket } from '../api/socket';
+import { ArenaCardVisual } from '../components/AnimatedGameVisuals';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { TonIcon } from '../components/TonIcon';
 import type { ArenaMultiState, PvpState, Route, TvtState } from '../types';
@@ -41,61 +42,53 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      {/* NEW: 1:1 Portals Arena Card in PvP Hub */}
+      {/* NEW: Rich Vector Arena Card in PvP Hub */}
       <div
         id="pvphub-arena-card"
         className="pvphub-arena-card"
         onClick={() => onNavigate({ name: 'arena-game' })}
       >
-        <div className="row-between">
-          <div>
-            <div className="row" style={{ gap: 6 }}>
-              <Swords size={18} color="#facc15" />
-              <strong style={{ fontSize: 19, fontWeight: 900 }}>Arena</strong>
-              <span className="epic-new-pill">
-                <Sparkles size={10} color="#16a34a" /> NEW
+        {/* Subtle decorative vector diagonal streaks in background */}
+        <svg className="pvphub-arena-bg-svg" viewBox="0 0 360 140" preserveAspectRatio="none">
+          <polygon points="0,0 190,0 130,140 0,140" fill="rgba(234,179,8,0.12)" />
+          <polygon points="190,0 360,0 360,140 130,140" fill="rgba(236,72,153,0.16)" />
+          <polygon points="240,0 360,0 360,90" fill="rgba(56,189,248,0.18)" />
+        </svg>
+
+        <div className="pvphub-arena-body">
+          <div className="col" style={{ justifyContent: 'space-between', flex: 1, gap: 10 }}>
+            <div>
+              <div className="row" style={{ gap: 6 }}>
+                <Swords size={18} color="#facc15" />
+                <strong style={{ fontSize: 20, fontWeight: 900 }}>Arena</strong>
+                <span className="epic-new-pill">
+                  <Sparkles size={10} color="#16a34a" /> NEW
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 }}>
+                Rooms #1 &amp; #2 • Territory PvP
+              </div>
+              <div style={{ fontSize: 11, fontWeight: 800, marginTop: 5, color: arenaRoom?.phase === 'live' ? '#4ade80' : '#93c5fd' }}>
+                {arenaRoom?.phase === 'live'
+                  ? '● LIVE NOW'
+                  : arenaRoom?.phase === 'countdown'
+                    ? `Starts in ${arenaRoom.countdown}s`
+                    : 'Open • 2 rooms active'}
+              </div>
+            </div>
+
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <div className="row" style={{ gap: 5 }}>
+                <TonIcon size={16} />
+                <span style={{ fontSize: 20, fontWeight: 900 }}>{arenaTotalPot.toFixed(2)}</span>
+              </div>
+              <span className="pvphub-join-white" style={{ padding: '6px 12px' }}>
+                Join <ChevronRight size={14} />
               </span>
             </div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)' }}>
-              Rooms #1 &amp; #2 • Territory battle
-            </div>
           </div>
-          <span style={{ fontSize: 12, fontWeight: 800, color: arenaRoom?.phase === 'live' ? '#4ade80' : '#e2e8f0' }}>
-            {arenaRoom?.phase === 'live'
-              ? 'LIVE'
-              : arenaRoom?.phase === 'countdown'
-                ? `Starts in ${arenaRoom.countdown}s`
-                : 'Open now'}
-          </span>
-        </div>
 
-        {/* Mini Proportional Color Territory Bar */}
-        <div className="pvphub-arena-strip">
-          {(arenaRoom?.players?.length ? arenaRoom.players : [
-            { id: 'd1', color: '#eab308', chance: 55, username: 'A' },
-            { id: 'd2', color: '#ec4899', chance: 30, username: 'B' },
-            { id: 'd3', color: '#22c55e', chance: 15, username: 'C' },
-          ]).map((p: any) => (
-            <div
-              key={p.id}
-              style={{
-                width: `${Math.max(8, p.chance)}%`,
-                background: p.color,
-                height: '100%',
-              }}
-            />
-          ))}
-        </div>
-
-        <div className="row-between" style={{ marginTop: 2 }}>
-          <div className="row" style={{ gap: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.72)' }}>Rooms pot</span>
-            <TonIcon size={16} />
-            <span style={{ fontSize: 19, fontWeight: 900 }}>{arenaTotalPot.toFixed(2)}</span>
-          </div>
-          <span className="pvphub-join-white">
-            Join <ChevronRight size={15} />
-          </span>
+          <ArenaCardVisual />
         </div>
       </div>
 

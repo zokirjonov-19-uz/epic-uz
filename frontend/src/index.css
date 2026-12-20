@@ -3431,42 +3431,64 @@ button {
 .ph-craft-plus.p1 { left: 32%; top: 26px; }
 .ph-craft-plus.p2 { right: 30%; top: 28px; }
 
-/* 8. Escape Wide Card */
+/* 8. Escape Wide Card — Rich Vector Orbital Arena */
 .epic-card-escape {
-  background: linear-gradient(125deg, #0b1120 0%, #1d4ed8 60%, #0284c7 100%) !important;
-  min-height: 118px;
+  background: radial-gradient(circle at 78% 45%, #1d4ed8 0%, #0f172a 58%, #070b14 100%) !important;
+  min-height: 132px;
   padding: 14px 16px !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
 }
-.ph-epic-escape {
+.ph-epic-escape-rich {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin-right: -4px;
 }
 
 /* ==================== 1:1 PORTALS ARENA (PvP HUB) ==================== */
 .pvphub-arena-card {
-  border-radius: 20px;
-  padding: 14px 15px;
-  background: linear-gradient(145deg, #171928 0%, #1f2440 58%, #131624 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 15px 15px;
+  background: linear-gradient(135deg, #16182c 0%, #241942 52%, #0f172a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
 }
 .pvphub-arena-card:active {
   transform: scale(0.985);
 }
-.pvphub-arena-strip {
+.pvphub-arena-bg-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 14px;
-  border-radius: 8px;
-  overflow: hidden;
+  height: 100%;
+  pointer-events: none;
+}
+.pvphub-arena-body {
+  position: relative;
+  z-index: 2;
   display: flex;
-  gap: 2px;
-  background: rgba(0, 0, 0, 0.35);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ph-epic-arena-art {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.anim-arena-puck {
+  animation: arenaCardPuck 3.2s ease-in-out infinite;
+}
+@keyframes arenaCardPuck {
+  0% { transform: translate(-20px, -14px); }
+  33% { transform: translate(22px, 6px); }
+  66% { transform: translate(-8px, 16px); }
+  100% { transform: translate(-20px, -14px); }
 }
 
 .arena-board-shell {
@@ -3544,23 +3566,30 @@ button {
 }
 .arena-reticle-wrap {
   position: absolute;
-  transform: translate(-50%, -50%);
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
   z-index: 8;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  will-change: transform;
 }
 .arena-reticle-label {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
   padding: 2px 7px;
   border-radius: 7px;
-  background: rgba(10, 12, 18, 0.82);
+  background: rgba(10, 12, 18, 0.85);
   color: #ffffff;
   font-size: 10px;
   font-weight: 900;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.arena-reticle-label:empty {
+  display: none;
 }
 .arena-reticle-dot {
   position: relative;
