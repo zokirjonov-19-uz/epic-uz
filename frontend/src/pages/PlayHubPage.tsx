@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Dices, Flame, Grid3X3, Hammer, Sparkles, TrendingUp, Trophy } from 'lucide-react';
+import { Dices, Flame, Grid3X3, Hammer, Orbit, Sparkles, TrendingUp, Trophy } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import {
   CraftsCardVisual,
   DiceCardVisual,
+  EscapeCardVisual,
   MinesCardVisual,
   PlinkoCardVisual,
   RaceCardVisual,
@@ -41,7 +42,27 @@ export function PlayHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) 
         <UpgradeCardVisual />
       </button>
 
-      {/* 2. Race */}
+      {/* 2. Escape — NEW Rotating Ring Game */}
+      <button
+        id="playhub-escape"
+        className="playhub-card"
+        style={{ background: 'linear-gradient(145deg, #0f172a 0%, #1d4ed8 68%, #0ea5e9 100%)' }}
+        onClick={() => onNavigate({ name: 'escape' })}
+      >
+        <div className="row-between">
+          <Orbit size={18} color="#93c5fd" />
+          <span className="pill-stat" style={{ background: 'rgba(74,222,128,0.22)', color: '#86efac', fontSize: 10 }}>
+            NEW
+          </span>
+        </div>
+        <EscapeCardVisual />
+        <div>
+          <div style={{ fontSize: 16, fontWeight: 900 }}>Escape</div>
+          <div style={{ fontSize: 11, opacity: 0.88 }}>Bounce &amp; escape to win</div>
+        </div>
+      </button>
+
+      {/* 3. Race */}
       <button
         id="playhub-race"
         className="playhub-card"
@@ -61,7 +82,7 @@ export function PlayHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) 
         </div>
       </button>
 
-      {/* 3. Mines */}
+      {/* 4. Mines */}
       <button
         id="playhub-mines"
         className="playhub-card"
@@ -76,7 +97,7 @@ export function PlayHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) 
         </div>
       </button>
 
-      {/* 4. Spins */}
+      {/* 5. Spins */}
       <button
         id="playhub-spins"
         className="playhub-card"
@@ -91,7 +112,7 @@ export function PlayHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) 
         </div>
       </button>
 
-      {/* 5. Plinko */}
+      {/* 6. Plinko */}
       <button
         id="playhub-plinko"
         className="playhub-card"
@@ -106,7 +127,7 @@ export function PlayHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) 
         </div>
       </button>
 
-      {/* 6. Dice */}
+      {/* 7. Dice */}
       <button
         id="playhub-dice"
         className="playhub-card"
@@ -121,7 +142,7 @@ export function PlayHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) 
         </div>
       </button>
 
-      {/* 7. Crafts */}
+      {/* 8. Crafts */}
       <button
         id="playhub-crafts"
         className="playhub-card"

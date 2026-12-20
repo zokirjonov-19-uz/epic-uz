@@ -253,3 +253,35 @@ export const CraftsCardVisual: React.FC = () => (
     </div>
   </div>
 );
+
+/** Escape PlayHub card visual: rotating glowing blue open ring + bouncing orb + green/red bar */
+export const EscapeCardVisual = () => (
+  <div className="ph-visual">
+    <svg width="78" height="66" viewBox="0 0 78 66" fill="none">
+      <defs>
+        <filter id="escCardGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="2.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      {/* Rotating open neon blue ring */}
+      <g className="anim-escape-ring" style={{ transformOrigin: '39px 29px' }}>
+        <path
+          d="M 55.5 41 A 21 21 0 1 1 58.2 21.5"
+          stroke="#38bdf8"
+          strokeWidth="3.8"
+          strokeLinecap="round"
+          filter="url(#escCardGlow)"
+        />
+      </g>
+      {/* Bouncing luminous orb inside ring */}
+      <circle cx="37" cy="27" r="4.6" fill="#ffffff" filter="url(#escCardGlow)" className="anim-escape-ball" />
+      {/* Bottom Green Win / Red Lose zone bar */}
+      <rect x="10" y="56" width="33" height="5" rx="2.5" fill="#4ade80" />
+      <rect x="45" y="56" width="23" height="5" rx="2.5" fill="#f87171" />
+    </svg>
+  </div>
+);

@@ -18,6 +18,7 @@ import {
   type CraftMode,
   type PlinkoDifficulty,
 } from '../games/playHubGames.js';
+import { getEscapeState, playEscape } from '../games/escapeEngine.js';
 
 export function createGamesRouter(engines: {
   rocket: RocketEngine;
@@ -169,6 +170,26 @@ export function createGamesRouter(engines: {
       res.json(playCrafts(req.user!.id, inventoryIds, mode as CraftMode));
     } catch (err: any) {
       res.status(400).json({ error: err?.message || 'Craft failed' });
+    }
+  });
+
+  // ===== ESCAPE =====
+  router.get('/escape/state', (req: AuthedRequest, res) => {
+    res.json(getEscapeState(req.user!.id));
+  });
+  router.post('/escape/play', (req: AuthedRequest, res) => {
+    try {
+      const { bet, mode = 'lite', idempotencyKey } = req.body || {};
+      res.json(
+        playEscape(
+          req.user!.id,
+          Number(bet),
+          String(mode || 'lite'),
+          typeof idempotencyKey === 'string' ? idempotencyKey : undefined
+        )
+      );
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Escape round failed' });
     }
   });
 

@@ -11,6 +11,7 @@ import { CaseOpenPage } from './pages/CaseOpenPage';
 import { CraftsPage } from './pages/CraftsPage';
 import { DicePage } from './pages/DicePage';
 import { EarnPage } from './pages/EarnPage';
+import { EscapePage } from './pages/EscapePage';
 import { HomePage } from './pages/HomePage';
 import { InvitePage } from './pages/InvitePage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
@@ -202,6 +203,10 @@ export function App() {
 
           {route.name === 'crafts' && (
             <CraftsPage config={config} onNavigate={navigate} onToast={showToast} />
+          )}
+
+          {route.name === 'escape' && (
+            <EscapePage user={user} onBalanceUpdate={updateBalance} onToast={showToast} />
           )}
 
           {route.name === 'backpack' && (

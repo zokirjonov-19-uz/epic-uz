@@ -213,6 +213,7 @@ export type Route =
   | { name: 'plinko' }
   | { name: 'dice' }
   | { name: 'crafts' }
+  | { name: 'escape' }
   | { name: 'backpack' }
   | { name: 'invite' }
   | { name: 'leaderboard' }
