@@ -5,6 +5,7 @@ import { getSocket } from '../api/socket';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { GiftSelectModal } from '../components/GiftSelectModal';
 import { TonIcon } from '../components/TonIcon';
+import { formatTon } from '../utils/formatNumber';
 import type { AppConfig, InventoryItem, PvpState, Route } from '../types';
 
 interface PvPGamePageProps {
@@ -209,7 +210,7 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
                 ) : (
                   <TonIcon size={24} />
                 )}
-                <span className="pvp-sector-amt">{p ? p.amount.toFixed(2) : '0.00'}</span>
+                <span className="pvp-sector-amt">{p ? formatTon(p.amount) : '0.00'}</span>
               </div>
             );
           })}
@@ -229,7 +230,7 @@ export function PvPGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Pv
           </span>
           <div className="row" style={{ fontSize: 22, fontWeight: 900, gap: 6 }}>
             <TonIcon size={18} />
-            <span>{(state?.totalPot ?? 0).toFixed(2)}</span>
+            <span>{formatTon(state?.totalPot ?? 0)}</span>
           </div>
           <span className="small-label" style={{ fontSize: 10 }}>
             Game #{state?.roundId} {participants.length < 2 ? '• 1 more to spin' : ''}

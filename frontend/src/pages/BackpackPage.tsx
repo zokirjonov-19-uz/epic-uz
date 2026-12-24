@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, CheckCircle2, Coins, ExternalLink, Package, Send } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Coins, ExternalLink, Package, Send, X } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { TonIcon } from '../components/TonIcon';
+import { formatTon } from '../utils/formatNumber';
 import type { InventoryItem, Route } from '../types';
 
 interface BackpackPageProps {
@@ -19,6 +20,7 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
   const [relayer, setRelayer] = useState('giftbackpack');
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cancellingKey, setCancellingKey] = useState<string | null>(null);
 
   const loadBackpack = () => {
     setLoading(true);
@@ -52,7 +54,7 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
       });
       onBalanceUpdate(res.balance);
       triggerHaptic('medium');
-      onToast(`Sold ${res.soldCount} gift(s) for +${res.credited} TON`, 'success');
+      onToast(`Sold ${res.soldCount} gift(s) for +${formatTon(res.credited)} TON`, 'success');
       loadBackpack();
     } catch (err: any) {
       onToast(err.message, 'error');
@@ -73,6 +75,25 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
     }
   };
 
+  const handleCancelWithdrawal = async (payload: { withdrawalId?: string; inventoryId?: string }) => {
+    const key = payload.withdrawalId || payload.inventoryId || '';
+    if (cancellingKey) return;
+    setCancellingKey(key);
+    try {
+      await apiRequest('/backpack/withdraw/cancel', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      triggerHaptic('medium');
+      onToast('Yechib olish arizasi bekor qilindi — gift Backpack’ga qaytdi!', 'success');
+      loadBackpack();
+    } catch (err: any) {
+      onToast(err.message || 'Bekor qilishda xato', 'error');
+    } finally {
+      setCancellingKey(null);
+    }
+  };
+
   const selectedValue = available
     .filter((i) => selected.includes(i.id))
     .reduce((s, i) => s + i.price, 0);
@@ -86,7 +107,7 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
             <div className="small-label">My Backpack</div>
             <div className="row" style={{ marginTop: 4, fontSize: 22, fontWeight: 900 }}>
               <TonIcon size={20} />
-              <span>{totalValue.toFixed(2)}</span>
+              <span>{formatTon(totalValue)}</span>
               <span className="muted" style={{ fontSize: 12 }}>({available.length} gifts)</span>
             </div>
           </div>
@@ -116,8 +137,8 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
             <Coins size={15} />
             <span>
               {selected.length > 0
-                ? `Sell ${selected.length} (${((selectedValue * sellBackPct) / 100).toFixed(2)} TON)`
-                : `Sell All (${((totalValue * sellBackPct) / 100).toFixed(2)} TON)`}
+                ? `Sell ${selected.length} (${formatTon((selectedValue * sellBackPct) / 100)} TON)`
+                : `Sell All (${formatTon((totalValue * sellBackPct) / 100)} TON)`}
             </span>
           </button>
           <button
@@ -151,6 +172,10 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
             const isOnyx = item.skin === 'Onyx Black';
             const bdClass = isBlack ? 'backdrop-black' : isOnyx ? 'backdrop-onyx' : '';
             const pillClass = isBlack ? 'pill-black' : isOnyx ? 'pill-onyx' : '';
+            const pendingWithdrawal = pending
+              ? withdrawals.find((w) => w.inventory_id === item.id && w.status === 'pending')
+              : null;
+
             return (
               <div
                 key={item.id}
@@ -159,12 +184,12 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
                 onClick={() => !pending && toggleSelect(item.id)}
               >
                 <span className="gift-price-tag">
-                  {item.price} <TonIcon size={12} />
+                  {formatTon(item.price)} <TonIcon size={12} />
                 </span>
                 <GiftArtwork iconKey={item.icon_key} size={58} />
                 <span className="gift-name">{item.name}</span>
-                <span className={`gift-skin-pill ${pillClass}`}>{pending ? 'Withdrawing...' : item.skin}</span>
-                {!pending && (
+                <span className={`gift-skin-pill ${pillClass}`}>{pending ? 'Pending...' : item.skin}</span>
+                {!pending ? (
                   <div className="row" style={{ width: '100%', marginTop: 4, gap: 5 }} onClick={(e) => e.stopPropagation()}>
                     <button
                       className="btn-secondary"
@@ -181,6 +206,20 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
                       Withdraw <ArrowUpRight size={11} />
                     </button>
                   </div>
+                ) : (
+                  pendingWithdrawal && (
+                    <div className="row" style={{ width: '100%', marginTop: 4 }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        className="btn-primary btn-red"
+                        disabled={cancellingKey === pendingWithdrawal.id || cancellingKey === item.id}
+                        style={{ padding: '6px 6px', borderRadius: 8, fontSize: 11, fontWeight: 800, gap: 4 }}
+                        onClick={() => handleCancelWithdrawal({ withdrawalId: pendingWithdrawal.id, inventoryId: item.id })}
+                      >
+                        <X size={12} />
+                        <span>{cancellingKey === pendingWithdrawal.id ? '...' : 'Bekor qilish'}</span>
+                      </button>
+                    </div>
+                  )
                 )}
               </div>
             );
@@ -193,28 +232,41 @@ export function BackpackPage({ onBalanceUpdate, onNavigate, onToast }: BackpackP
         <div className="panel col" style={{ gap: 8 }}>
           <h3 style={{ fontSize: 14, fontWeight: 800 }}>Recent Withdrawals</h3>
           {withdrawals.map((w) => (
-            <div key={w.id} className="row-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <div className="row">
+            <div key={w.id} className="row-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', gap: 8 }}>
+              <div className="row" style={{ minWidth: 0 }}>
                 <GiftArtwork iconKey={w.icon_key} size={32} />
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 13 }}>{w.gift_name}</div>
                   <div className="muted">@{w.target_username || w.target_telegram_id}</div>
                 </div>
               </div>
-              <span
-                className="pill-stat"
-                style={{
-                  color:
-                    w.status === 'completed'
-                      ? '#4ade80'
-                      : w.status === 'rejected'
-                        ? '#f87171'
-                        : '#fbbf24',
-                }}
-              >
-                {w.status === 'completed' && <CheckCircle2 size={12} />}
-                {w.status}
-              </span>
+              <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+                <span
+                  className="pill-stat"
+                  style={{
+                    color:
+                      w.status === 'completed'
+                        ? '#4ade80'
+                        : w.status === 'rejected' || w.status === 'cancelled'
+                          ? '#f87171'
+                          : '#fbbf24',
+                  }}
+                >
+                  {w.status === 'completed' && <CheckCircle2 size={12} />}
+                  {w.status}
+                </span>
+                {w.status === 'pending' && (
+                  <button
+                    className="btn-primary btn-red"
+                    disabled={cancellingKey === w.id}
+                    style={{ width: 'auto', padding: '5px 9px', borderRadius: 8, fontSize: 11, fontWeight: 800, gap: 3 }}
+                    onClick={() => handleCancelWithdrawal({ withdrawalId: w.id })}
+                  >
+                    <X size={12} />
+                    <span>{cancellingKey === w.id ? '...' : 'Bekor qilish'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

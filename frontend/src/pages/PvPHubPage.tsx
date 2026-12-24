@@ -5,6 +5,7 @@ import { getSocket } from '../api/socket';
 import { ArenaCardVisual } from '../components/AnimatedGameVisuals';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { TonIcon } from '../components/TonIcon';
+import { formatPoints, formatTon } from '../utils/formatNumber';
 import type { ArenaMultiState, PvpState, Route, TvtState } from '../types';
 
 export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
@@ -80,7 +81,7 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
             <div className="row" style={{ gap: 8, alignItems: 'center' }}>
               <div className="row" style={{ gap: 5 }}>
                 <TonIcon size={16} />
-                <span style={{ fontSize: 20, fontWeight: 900 }}>{arenaTotalPot.toFixed(2)}</span>
+                <span style={{ fontSize: 20, fontWeight: 900 }}>{formatTon(arenaTotalPot)}</span>
               </div>
               <span className="pvphub-join-white" style={{ padding: '6px 12px' }}>
                 Join <ChevronRight size={14} />
@@ -140,7 +141,7 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
             <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(28,25,23,0.75)' }}>Total pot</span>
             <TonIcon size={17} />
             <span style={{ fontSize: 20, fontWeight: 900, color: '#1c1917' }}>
-              {(pvp?.totalPot ?? 0).toFixed(2)}
+              {formatTon(pvp?.totalPot ?? 0)}
             </span>
           </div>
           <span className="pvphub-join-dark">
@@ -209,7 +210,7 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
                 <span className="tvt-mini-cnt"><Users size={11} /> {iceCount}</span>
               </div>
               <div className="row" style={{ fontSize: 22, fontWeight: 900, marginTop: 2 }}>
-                <TonIcon size={17} /> {(tvt?.iceTotal ?? 0).toFixed(2)}
+                <TonIcon size={17} /> {formatTon(tvt?.iceTotal ?? 0)}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
@@ -219,7 +220,7 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
                 <Flame size={14} color="#fdba74" />
               </div>
               <div className="row" style={{ justifyContent: 'flex-end', fontSize: 22, fontWeight: 900, marginTop: 2 }}>
-                {(tvt?.fireTotal ?? 0).toFixed(2)} <TonIcon size={17} />
+                {formatTon(tvt?.fireTotal ?? 0)} <TonIcon size={17} />
               </div>
             </div>
           </div>
@@ -287,7 +288,7 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
               </div>
             </div>
             <span className="pvp-lb-score-pill">
-              <Swords size={12} color="#fbbf24" /> {lb.me.score}
+              <Swords size={12} color="#fbbf24" /> {formatPoints(lb.me.score)}
             </span>
           </div>
         )}
@@ -299,7 +300,7 @@ export function PvPHubPage({ onNavigate }: { onNavigate: (r: Route) => void }) {
               <span style={{ fontWeight: 700, fontSize: 13 }}>{p.username}</span>
             </div>
             <span style={{ fontWeight: 800, color: '#fbbf24', fontSize: 13 }}>
-              {p.score >= 1000 ? `${(p.score / 1000).toFixed(1)}K` : p.score}
+              {formatPoints(p.score)}
             </span>
           </div>
         ))}

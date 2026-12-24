@@ -5,6 +5,7 @@ import { getSocket } from '../api/socket';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { GiftSelectModal } from '../components/GiftSelectModal';
 import { TonIcon } from '../components/TonIcon';
+import { formatTon } from '../utils/formatNumber';
 import { playClick, playTick, playWin } from '../utils/sound';
 import type {
   AppConfig,
@@ -429,7 +430,7 @@ export function ArenaGamePage({
           <div className="row" style={{ gap: 6 }}>
             <span className="muted" style={{ fontSize: 13, fontWeight: 700 }}>Total</span>
             <span style={{ fontSize: 16, fontWeight: 900, color: '#38bdf8' }}>
-              {(room?.totalPot ?? 0).toFixed(2)}
+              {formatTon(room?.totalPot ?? 0)}
             </span>
             <TonIcon size={15} />
           </div>
@@ -717,7 +718,7 @@ export function ArenaGamePage({
                 </div>
               </div>
               <div style={{ fontWeight: 900, fontSize: 14 }}>
-                {p.amount.toFixed(2)} TON
+                {formatTon(p.amount)} TON
               </div>
             </div>
 
@@ -730,7 +731,7 @@ export function ArenaGamePage({
                   ) : (
                     <TonIcon size={20} />
                   )}
-                  <span className="arena-chip-amt">{c.amount.toFixed(c.amount < 1 ? 2 : 1)}</span>
+                  <span className="arena-chip-amt">{formatTon(c.amount, c.amount < 1 ? 2 : 1)}</span>
                 </div>
               ))}
             </div>
@@ -768,7 +769,7 @@ export function ArenaGamePage({
             <div className="arena-winner-box">
               <div className="row" style={{ gap: 10, justifyContent: 'center' }}>
                 <span style={{ fontSize: 22, fontWeight: 900 }}>
-                  {room.winner.payout.toFixed(2)} TON
+                  {formatTon(room.winner.payout)} TON
                 </span>
                 <span className="arena-mult-pill">
                   {room.winner.multiplier.toFixed(1)}x
@@ -778,7 +779,7 @@ export function ArenaGamePage({
               <div className="arena-prize-tile">
                 <TonIcon size={44} />
                 <span className="arena-prize-badge">
-                  {room.winner.payout.toFixed(2)} <TonIcon size={11} />
+                  {formatTon(room.winner.payout)} <TonIcon size={11} />
                 </span>
               </div>
             </div>

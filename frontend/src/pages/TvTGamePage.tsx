@@ -5,6 +5,7 @@ import { getSocket } from '../api/socket';
 import { GiftArtwork } from '../components/GiftArtwork';
 import { GiftSelectModal } from '../components/GiftSelectModal';
 import { TonIcon } from '../components/TonIcon';
+import { formatTon } from '../utils/formatNumber';
 import type { AppConfig, InventoryItem, Route, TvtState } from '../types';
 
 interface TvTGamePageProps {
@@ -396,7 +397,7 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
                 <Snowflake size={14} /> <span>Ice</span>
               </div>
               <div className="row" style={{ fontSize: 21, fontWeight: 900 }}>
-                <TonIcon size={16} /> <span>{iceTotal.toFixed(2)}</span>
+                <TonIcon size={16} /> <span>{formatTon(iceTotal)}</span>
               </div>
               <div className="row" style={{ gap: 5 }}>
                 <span className="tvt-mult-badge">x{iceMult}</span>
@@ -439,7 +440,7 @@ export function TvTGamePage({ config, onBalanceUpdate, onNavigate, onToast }: Tv
                 <span>Fire</span> <Flame size={14} />
               </div>
               <div className="row" style={{ fontSize: 21, fontWeight: 900 }}>
-                <span>{fireTotal.toFixed(2)}</span> <TonIcon size={16} />
+                <span>{formatTon(fireTotal)}</span> <TonIcon size={16} />
               </div>
               <div className="row" style={{ gap: 5 }}>
                 {fireGiftIcons.length > 0 && (

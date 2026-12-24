@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Crown, Trophy } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { GiftArtwork } from '../components/GiftArtwork';
+import { formatPoints } from '../utils/formatNumber';
 
 function formatEndsIn(endsAt: number, now: number): string {
   const s = Math.max(0, Math.floor((endsAt - now) / 1000));
@@ -155,7 +156,7 @@ export function LeaderboardPage({ initialType = 'global' }: { initialType?: 'glo
                   <div className="row" style={{ gap: 14 }}>
                     <GiftArtwork iconKey={p.prizeIcon} size={26} />
                     <span style={{ fontWeight: 800, fontSize: 13, minWidth: 52, textAlign: 'right', color: '#fbbf24' }}>
-                      {p.score >= 1000 ? `${(p.score / 1000).toFixed(1)}K` : p.score}
+                      {formatPoints(p.score)}
                     </span>
                   </div>
                 </div>
@@ -178,7 +179,7 @@ export function LeaderboardPage({ initialType = 'global' }: { initialType?: 'glo
                   <span className="pill-stat">#{data.me.rank}</span>
                   <span style={{ fontWeight: 800 }}>YOU ({data.me.username})</span>
                 </div>
-                <span style={{ fontWeight: 900, color: '#c4b5fd' }}>{data.me.score} pts</span>
+                <span style={{ fontWeight: 900, color: '#c4b5fd' }}>{formatPoints(data.me.score)} pts</span>
               </div>
             )}
           </div>

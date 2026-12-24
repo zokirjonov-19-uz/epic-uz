@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Globe, Shield, Volume2, VolumeX, Wallet } from 'lucide-react';
 import { useI18n } from '../i18n/translations';
+import { formatTon } from '../utils/formatNumber';
 import { isSoundEnabled, playClick, toggleSoundEnabled } from '../utils/sound';
 import { TonIcon } from './TonIcon';
 import type { Route, UserProfile } from '../types';
@@ -43,9 +44,9 @@ export function Header({ user, route, onBack, onOpenDeposit, onOpenAdmin }: Head
         )}
         <div className="balance-block">
           <span className="balance-label">{t('yourBalance')}</span>
-          <div className="balance-value">
+          <div className="balance-value" title={user ? `${user.balance.toFixed(3)} TON` : '0 TON'}>
             <TonIcon size={17} />
-            <span>{user ? user.balance.toFixed(3) : '0.000'}</span>
+            <span>{user ? formatTon(user.balance, 3) : '0.000'}</span>
           </div>
         </div>
       </div>

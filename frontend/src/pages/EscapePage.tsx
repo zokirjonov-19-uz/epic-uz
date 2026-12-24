@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, History, Minus, Plus, ShieldCheck, Trophy, X } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { TonIcon } from '../components/TonIcon';
+import { formatTon } from '../utils/formatNumber';
 import { playClick, playLose, playPeg, playWin } from '../utils/sound';
 import type { UserProfile } from '../types';
 
@@ -733,7 +734,7 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
               {escapeState?.luckOfWeek ? escapeState.luckOfWeek.username : '—'}
             </span>
             <span className="row" style={{ gap: 3, fontWeight: 900, fontSize: 12, color: '#fff' }}>
-              {escapeState?.luckOfWeek ? `+${escapeState.luckOfWeek.profit.toFixed(2)}` : '0'}
+              {escapeState?.luckOfWeek ? `+${formatTon(escapeState.luckOfWeek.profit)}` : '0'}
               <TonIcon size={12} />
             </span>
           </div>
@@ -747,7 +748,7 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
               {escapeState?.luckOfDay ? escapeState.luckOfDay.username : '—'}
             </span>
             <span className="row" style={{ gap: 3, fontWeight: 900, fontSize: 12, color: '#fff' }}>
-              {escapeState?.luckOfDay ? `+${escapeState.luckOfDay.profit.toFixed(2)}` : '0'}
+              {escapeState?.luckOfDay ? `+${formatTon(escapeState.luckOfDay.profit)}` : '0'}
               <TonIcon size={12} />
             </span>
           </div>
@@ -804,7 +805,7 @@ export function EscapePage({ user, onBalanceUpdate, onToast }: EscapePageProps) 
                 >
                   {outcome.won ? (
                     <>
-                      +{outcome.payout.toFixed(2)} <TonIcon size={12} />
+                      +{formatTon(outcome.payout)} <TonIcon size={12} />
                     </>
                   ) : (
                     '0.00 TON'

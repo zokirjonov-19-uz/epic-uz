@@ -3,6 +3,7 @@ import { Rocket } from 'lucide-react';
 import { apiRequest, triggerHaptic } from '../api/client';
 import { getSocket } from '../api/socket';
 import { TonIcon } from '../components/TonIcon';
+import { formatTon } from '../utils/formatNumber';
 import type { RocketState, UserProfile } from '../types';
 
 interface RocketPageProps {
@@ -194,11 +195,11 @@ export function RocketPage({ user, onBalanceUpdate, onToast }: RocketPageProps) 
       {myBet && state?.phase === 'flying' && myBet.cashedOutAt === null ? (
         <button className="btn-primary btn-green" onClick={handleCashout} disabled={busy}>
           <Rocket size={18} />
-          <span>Cash Out {(myBet.amount * state.multiplier).toFixed(2)} TON ({state.multiplier.toFixed(2)}x)</span>
+          <span>Cash Out {formatTon(myBet.amount * state.multiplier)} TON ({state.multiplier.toFixed(2)}x)</span>
         </button>
       ) : myBet && state?.phase === 'countdown' ? (
         <button className="btn-primary btn-secondary" disabled>
-          Bet Placed: {myBet.amount} TON (Waiting for launch...)
+          Bet Placed: {formatTon(myBet.amount)} TON (Waiting for launch...)
         </button>
       ) : (
         <button
@@ -248,7 +249,7 @@ export function RocketPage({ user, onBalanceUpdate, onToast }: RocketPageProps) 
             ))}
           </div>
           <button className="btn-primary btn-blue" onClick={handlePlaceBet} disabled={busy}>
-            Confirm Bet ({betAmount} TON)
+            Confirm Bet ({formatTon(parseFloat(betAmount) || 0)} TON)
           </button>
         </div>
       )}
@@ -286,7 +287,7 @@ export function RocketPage({ user, onBalanceUpdate, onToast }: RocketPageProps) 
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 13 }}>{p.username}</div>
                   <div className="row" style={{ gap: 4, fontSize: 11, color: '#94a3b8' }}>
-                    <TonIcon size={11} /> {p.amount.toFixed(2)}
+                    <TonIcon size={11} /> {formatTon(p.amount)}
                     {won && <span style={{ color: '#4ade80', fontWeight: 800 }}>x{p.cashedOutAt?.toFixed(2)}</span>}
                   </div>
                 </div>
@@ -295,10 +296,10 @@ export function RocketPage({ user, onBalanceUpdate, onToast }: RocketPageProps) 
                 <TonIcon size={13} />
                 <span>
                   {won
-                    ? p.payout.toFixed(2)
+                    ? formatTon(p.payout)
                     : state.phase === 'flying'
-                      ? (p.amount * state.multiplier).toFixed(2)
-                      : p.amount.toFixed(2)}
+                      ? formatTon(p.amount * state.multiplier)
+                      : formatTon(p.amount)}
                 </span>
               </div>
             </div>

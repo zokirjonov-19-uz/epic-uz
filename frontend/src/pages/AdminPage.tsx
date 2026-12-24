@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { TonIcon } from '../components/TonIcon';
+import { formatPoints, formatTon } from '../utils/formatNumber';
 
 export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, type?: 'success' | 'error' | 'info') => void; onRefreshUser: () => void }) {
   const [tab, setTab] = useState<'overview' | 'deposits' | 'users' | 'cases' | 'withdrawals' | 'promos' | 'userbot'>('overview');
@@ -351,37 +352,37 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
       {tab === 'overview' && stats && (
         <div className="col" style={{ gap: 10 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div className="panel">
+            <div className="panel" style={{ minWidth: 0 }}>
               <div className="small-label">Total Users</div>
-              <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>{stats.totalUsers}</div>
+              <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>{formatPoints(stats.totalUsers)}</div>
             </div>
-            <div className="panel">
+            <div className="panel" style={{ minWidth: 0 }}>
               <div className="small-label">Confirmed Deposits</div>
               <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>
-                <TonIcon size={16} /> {stats.totalDeposits}
+                <TonIcon size={16} /> {formatTon(stats.totalDeposits)}
               </div>
             </div>
-            <div className="panel">
+            <div className="panel" style={{ minWidth: 0 }}>
               <div className="small-label">Total Wagered</div>
               <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4 }}>
-                <TonIcon size={16} /> {stats.totalWagered}
+                <TonIcon size={16} /> {formatTon(stats.totalWagered)}
               </div>
             </div>
-            <div className="panel">
+            <div className="panel" style={{ minWidth: 0 }}>
               <div className="small-label">House Profit</div>
               <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: stats.houseProfit >= 0 ? '#4ade80' : '#f87171' }}>
-                <TonIcon size={16} /> {stats.houseProfit}
+                <TonIcon size={16} /> {formatTon(stats.houseProfit)}
               </div>
             </div>
-            <div className="panel">
+            <div className="panel" style={{ minWidth: 0 }}>
               <div className="small-label">Bot Komissiya Balansi</div>
               <div className="row" style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: '#38bdf8' }}>
-                <TonIcon size={16} /> {(stats.botCommissionBalance ?? 0).toFixed(2)}
+                <TonIcon size={16} /> {formatTon(stats.botCommissionBalance ?? 0)}
               </div>
             </div>
-            <div className="panel">
+            <div className="panel" style={{ minWidth: 0 }}>
               <div className="small-label">Pending Withdrawals</div>
-              <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: '#fbbf24' }}>{stats.pendingWithdrawals}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, marginTop: 4, color: '#fbbf24' }}>{formatPoints(stats.pendingWithdrawals)}</div>
             </div>
           </div>
 
@@ -723,10 +724,10 @@ export function AdminPage({ onToast, onRefreshUser }: { onToast: (msg: string, t
               <div className="row-between">
                 <div>
                   <div style={{ fontWeight: 800 }}>@{u.username} <span className="muted">(#{u.telegram_id})</span></div>
-                  <div className="muted">{u.points} pts • PvP: {u.pvp_points}</div>
+                  <div className="muted">{formatPoints(u.points)} pts • PvP: {formatPoints(u.pvp_points)}</div>
                 </div>
                 <div className="row" style={{ fontWeight: 900 }}>
-                  <TonIcon size={14} /> {Number(u.balance).toFixed(2)}
+                  <TonIcon size={14} /> {formatTon(u.balance)}
                 </div>
               </div>
               <div className="row" style={{ gap: 6 }}>

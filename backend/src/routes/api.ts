@@ -242,6 +242,80 @@ apiRouter.post('/backpack/withdraw', (req: AuthedRequest, res) => {
   }
 });
 
+// POST /api/backpack/withdraw/cancel — allow user to cancel their own pending withdrawal
+apiRouter.post('/backpack/withdraw/cancel', (req: AuthedRequest, res) => {
+  const { withdrawalId, inventoryId } = (req.body || {}) as {
+    withdrawalId?: string;
+    inventoryId?: string;
+  };
+  if (!withdrawalId && !inventoryId) {
+    res.status(400).json({ error: 'withdrawalId yoki inventoryId kerak' });
+    return;
+  }
+
+  try {
+    const user = getUserById(req.user!.id)!;
+    const cancelled = db.transaction(() => {
+      const row = (withdrawalId
+        ? db
+            .prepare(
+              `
+              SELECT w.id, w.inventory_id, w.status, g.name as gift_name
+              FROM withdrawals w
+              JOIN gifts g ON g.id = w.gift_id
+              WHERE w.id = ? AND w.user_id = ?
+            `
+            )
+            .get(withdrawalId, user.id)
+        : db
+            .prepare(
+              `
+              SELECT w.id, w.inventory_id, w.status, g.name as gift_name
+              FROM withdrawals w
+              JOIN gifts g ON g.id = w.gift_id
+              WHERE w.inventory_id = ? AND w.user_id = ? AND w.status = 'pending'
+              ORDER BY w.created_at DESC
+              LIMIT 1
+            `
+            )
+            .get(inventoryId, user.id)) as
+        | { id: string; inventory_id: string; status: string; gift_name: string }
+        | undefined;
+
+      if (!row) {
+        throw new Error('Yechib olish arizasi topilmadi');
+      }
+      if (row.status !== 'pending') {
+        throw new Error('Faqat pending holatidagi arizani bekor qilish mumkin');
+      }
+
+      const now = Date.now();
+      const upd = db
+        .prepare("UPDATE withdrawals SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'")
+        .run(now, row.id);
+      if (upd.changes === 0) {
+        throw new Error('Ariza allaqachon qayta ishlangan');
+      }
+
+      db.prepare("UPDATE user_inventory SET status = 'available' WHERE id = ? AND user_id = ? AND status = 'withdraw_pending'").run(
+        row.inventory_id,
+        user.id
+      );
+
+      return { id: row.id, inventoryId: row.inventory_id, giftName: row.gift_name };
+    })();
+
+    notifyUserViaBot(
+      user.telegram_id,
+      `↩️ <b>Yechib olish bekor qilindi</b>\nGift: <b>${cancelled.giftName}</b> Backpack'ga qaytarildi.`
+    );
+
+    res.json({ ok: true, cancelled });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Bekor qilishda xato' });
+  }
+});
+
 // POST /api/deposit/intent
 apiRouter.post('/deposit/intent', (req: AuthedRequest, res) => {
   const { amount, walletAddress } = req.body as { amount?: number; walletAddress?: string };
